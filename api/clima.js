@@ -7,12 +7,12 @@ function days(series) {
   for (const s of series) {
     const [d, h] = local(s.time); if (h < 8 || h > 21) continue;
     const t = s.data.instant.details.air_temperature, n = s.data.next_1_hours ?? s.data.next_6_hours, r = n?.details?.precipitation_amount ?? 0, o = (out[d] ??= { max: -99, min: 99, rain: 0 });
-    o.max = Math.max(o.max, Math.round(t)); o.min = Math.min(o.min, Math.round(t)); o.rain = Math.round((o.rain + r) * 10) / 10;
+    o.max = Math.max(o.max, Math.round(t), s.data.next_1_hours ? -99 : Math.round(n?.details?.air_temperature_max ?? -99)); o.min = Math.min(o.min, Math.round(t)); o.rain = Math.round((o.rain + r) * 10) / 10;
   }
   return out;
 }
 module.exports = api(async (req, res, q, out) => {
-  const r = await fetch('https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=19.42&lon=-99.15', { headers: { 'User-Agent': 'QuePlan/0.8 https://queplan-app.vercel.app' } });
+  const r = await fetch('https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=19.42&lon=-99.15', { headers: { 'User-Agent': 'QuePlan/0.8 https://queplan-app.vercel.app' } });
   if (!r.ok) throw new Error('clima ' + r.status);
   const d = days((await r.json()).properties.timeseries);
   res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=3600, stale-while-revalidate=21600'); return out(200, { days: d, by: 'MET Norway' });
