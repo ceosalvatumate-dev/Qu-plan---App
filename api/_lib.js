@@ -39,6 +39,9 @@ const calm = (req, name, max, secs) => {
   if (hits.size > 5000) hits.clear();
   l.push(now); hits.set(k, l); return l.length <= max;
 };
+/** Dirección interna del proyecto: Vercel exige sesión del equipo antes de dejar pasar. Además se pide la galleta que deja esa sesión. */
+const INTERNAL = 'que-plan-ulises-munoz-s-projects.vercel.app';
+const owner = (req) => String(req.headers.host ?? '') === INTERNAL && /(^|;\s*)_vercel_jwt=[^;]{20,}/.test(String(req.headers.cookie ?? ''));
 const body = async (req, max = 20000) => {
   if (req.body !== undefined) { const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; if (JSON.stringify(b ?? null).length > max) throw new Error('grande'); return b; }
   let s = ''; for await (const c of req) { s += c; if (s.length > max) throw new Error('grande'); } return JSON.parse(s);
@@ -49,4 +52,4 @@ const api = (fn) => async (req, res) => {
   const q = new URL(req.url, 'http://x').searchParams, out = (code, data) => res.status(code).json(data);
   try { return await fn(req, res, q, out); } catch (e) { const bad = e instanceof SyntaxError || e.message === 'grande'; if (!bad) console.error(req.url, String(e)); return out(bad ? 400 : 500, { error: bad ? 'Solicitud no válida' : 'No se pudo completar' }); }
 };
-module.exports = { store, hash, id, pack, unpack, clean, isPlace, calm, body, api, LUGARES, mem };
+module.exports = { store, hash, id, pack, unpack, clean, isPlace, calm, body, api, owner, LUGARES, mem };
