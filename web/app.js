@@ -20623,6 +20623,7 @@ va bajo techo|it’s all indoors|tout est à l’abri
 Hecho a tu gusto|Made for you|À votre goût
 Por la música que escuchas|For the music you like|Pour la musique que vous aimez
 Con función incluida|With a show included|Avec un spectacle
+Otra idea|Another idea|Une autre idée
 Para la noche|For the night|Pour la soirée
 Con tu presupuesto y tu hora no sale nada para este fin. Cambia las condiciones y vuelve.|Nothing fits your budget and time this weekend. Change the conditions and come back.|Rien ne correspond à votre budget et à votre horaire ce week-end. Changez les conditions et revenez.
 Recuérdamelo cada jueves|Remind me every Thursday|Rappelez-le-moi chaque jeudi
@@ -23893,14 +23894,20 @@ function weekend(r, taste, w, now = new Date()) {
         return; p.stops.forEach((s) => used.add(s.placeId)); const day = w?.[p.request.date]; out.push({ why, plan: { ...p, title: p.stops.some((s) => s.placeId.startsWith('ev:')) ? p.title : (0, feed_1.titleOf)(p.stops.map((s) => (0, catalog_1.placeById)(s.placeId).cat)), id: `finde-${out.length}-${p.request.date}-${p.stops.map((s) => s.placeId).join('.').slice(0, 80)}` }, ...(day ? { day } : {}) }); };
     const base = (date, start, x = {}) => { const q = { ...r, when: 'finde', date, start: from(date, start), minutes: 300, rain: (0, exports.isWet)(w?.[date]), ...x }; delete q.finishWith; delete q.finishBar; return q; };
     const sat = on(6), sun = on(0), fri = on(5), first = sat ?? sun ?? fri ?? today;
-    const fresh = (ps) => [...ps].sort((a, b) => Number(b.stops.length > 1) - Number(a.stops.length > 1) || a.stops.filter((s) => used.has(s.placeId)).length - b.stops.filter((s) => used.has(s.placeId)).length || b.stops.length - a.stops.length)[0];
+    const reused = (p) => p.stops.filter((s) => used.has(s.placeId)).length, NEAR = ['centro', 'roma', 'coyoacan', 'polanco'];
+    /** Primero tu zona; si ahí todo se repite con otro plan del fin, la siguiente zona. */
+    const fresh = (q) => { const all = [q.zone, ...NEAR.filter((z) => z !== q.zone)].flatMap((zone) => (0, engine_1.makePlans)({ ...q, zone }).plans); return all.find((p) => p.stops.length > 1 && !reused(p)) ?? [...all].sort((a, b) => reused(a) - reused(b))[0]; };
     add('Hecho a tu gusto', (0, engine_1.makePlans)(base(first, 12 * 60)).plans[0]);
     // Función del fin: primero tus artistas, luego tu música, luego lo que haya con hora.
     const show = (0, events_1.upcoming)(taste, now).flatMap((x) => (0, events_1.nextDates)(x.e, now).filter((d) => days.includes(d)).flatMap((d) => (x.e.dates[d] ?? []).filter((t) => t >= 16 * 60 && (d !== today || t > m + 90)).slice(0, 1).map((t) => ({ ...x, d, t })))).filter((x) => x.e.kind !== 'feria' && x.e.kind !== 'expo').sort((a, b) => b.m - a.m || Number(b.e.price === 0) - Number(a.e.price === 0))[0];
     const night = show ? (0, engine_1.planEvent)(show.e, show.d, show.t, { ...r, rain: (0, exports.isWet)(w?.[show.d]) }) : (0, engine_1.surprise)(base(fri ?? sat ?? first, 18 * 60), seed);
     const free = base(sun ?? first, sun ? 10 * 60 : 11 * 60, { budget: 0, budgetMode: 'total', transport: 'pie', maxKm: 2, interests: [], style: 'cultural' });
-    add('Sin gastar', fresh((0, engine_1.makePlans)(free).plans));
+    add('Sin gastar', fresh(free));
     add(show ? (show.m ? 'Por la música que escuchas' : 'Con función incluida') : 'Para la noche', night);
+    if (out.length < 3)
+        add('Para la noche', fresh(base(fri ?? sat ?? first, 18 * 60)));
+    if (out.length < 3)
+        add('Otra idea', fresh(base(sun ?? first, 12 * 60)));
     return out;
 }
 
