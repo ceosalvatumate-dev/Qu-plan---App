@@ -1,13 +1,18 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "",
+  "installCommand": "npm install --omit=dev --no-audit --no-fund",
   "buildCommand": "",
   "outputDirectory": "web",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "functions": { "api/*.js": { "maxDuration": 15 } },
+  "rewrites": [{ "source": "/g/:id", "destination": "/api/g?id=:id" }],
   "headers": [
     { "source": "/(.*)", "headers": [
       { "key": "X-Content-Type-Options", "value": "nosniff" },
       { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
-    ] }
+    ] },
+    { "source": "/jueves.ics", "headers": [{ "key": "Content-Type", "value": "text/calendar; charset=utf-8" }] }
   ]
 }

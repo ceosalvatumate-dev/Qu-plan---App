@@ -17253,7 +17253,7 @@ const Animated = { Value, timing, sequence, createAnimatedComponent, View: creat
 
 const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false, addEventListener() {}, removeEventListener() {} };
 const AccessibilityInfo = { isReduceMotionEnabled: () => Promise.resolve(mq.matches), addEventListener: (_e, f) => { const g = (e) => f(e.matches); mq.addEventListener('change', g); return { remove: () => mq.removeEventListener('change', g) }; } };
-const Share = { async share({ message }) { await navigator.clipboard.writeText(message); window.dispatchEvent(new CustomEvent('qp-toast', { detail: 'En el iPhone se abre el menú para compartir. Aquí copiamos el plan: pégalo donde quieras.' })); } };
+const Share = { async share({ message }) { if (navigator.share) { try { await navigator.share({ text: message }); } catch (e) { if (e?.name !== 'AbortError') throw e; } return; } await navigator.clipboard.writeText(message); window.dispatchEvent(new CustomEvent('qp-toast', { detail: 'Copiamos el plan: pégalo donde quieras.' })); } };
 
 // --- SVG
 const tag = (n) => (p) => { const { onPress, accessibilityLabel, style, children, pointerEvents, ...r } = p; if (FAM[r.fontFamily]) [r.fontFamily, r.fontWeight] = FAM[r.fontFamily]; return h(n, { ...r, ...(onPress ? { onClick: onPress, role: 'button', tabIndex: 0, 'aria-label': accessibilityLabel, onKeyDown: (e) => e.key === 'Enter' && onPress(), style: { cursor: 'pointer' } } : style || pointerEvents ? { style: { ...css(style), pointerEvents } } : {}) }, children); };
@@ -17360,10 +17360,13 @@ const Tastes_1 = require("apps/mobile/src/screens/Tastes.js");
 const Welcome_1 = require("apps/mobile/src/screens/Welcome.js");
 const store_1 = require("apps/mobile/src/state/store.js");
 const TabBar_1 = require("apps/mobile/src/ui/TabBar.js");
+const Backup_1 = require("apps/mobile/src/ui/Backup.js");
+const Group_1 = require("apps/mobile/src/screens/Group.js");
+const Weekend_1 = require("apps/mobile/src/screens/Weekend.js");
 const Menu_1 = require("apps/mobile/src/ui/Menu.js");
 const Activities_1 = require("apps/mobile/src/screens/Activities.js");
 const Catalog_1 = require("apps/mobile/src/screens/Catalog.js");
-const SCREENS = { '': Welcome_1.Welcome, gustos: Tastes_1.Tastes, inicio: Home_1.Home, explorar: Explore_1.Explore, crear: Create_1.Create, planes: Plans_1.Plans, perfil: Profile_1.Profile, resultados: Results_1.Results, sorpresa: Surprise_1.Surprise, agenda: Agenda_1.Agenda, experiencias: Experiences_1.Experiences, herramientas: Tools_1.Tools, herramienta: Tools_1.Tool, cuentame: Tell_1.Tell, armar: Builder_1.Builder, plan: PlanDetail_1.PlanDetail, actividades: Activities_1.Activities, actividad: Activities_1.ActivityDetail, catalogo: Catalog_1.Catalog };
+const SCREENS = { '': Welcome_1.Welcome, gustos: Tastes_1.Tastes, inicio: Home_1.Home, explorar: Explore_1.Explore, crear: Create_1.Create, planes: Plans_1.Plans, perfil: Profile_1.Profile, resultados: Results_1.Results, sorpresa: Surprise_1.Surprise, agenda: Agenda_1.Agenda, experiencias: Experiences_1.Experiences, herramientas: Tools_1.Tools, herramienta: Tools_1.Tool, cuentame: Tell_1.Tell, armar: Builder_1.Builder, plan: PlanDetail_1.PlanDetail, actividades: Activities_1.Activities, actividad: Activities_1.ActivityDetail, catalogo: Catalog_1.Catalog, grupo: Group_1.GroupScreen, finde: Weekend_1.Weekend };
 function App() {
     const route = (0, _nav_1.useRoute)(), name = route.split('?')[0].split('/')[1] ?? '', S = SCREENS[name] ?? Home_1.Home, { ready } = (0, store_1.useStore)();
     const [toast, setToast] = (0, react_1.useState)('');
@@ -17385,6 +17388,7 @@ function App() {
         bar && !typing ? react_1.default.createElement(TabBar_1.TabBar, { screen: name, onGo: (n) => _nav_1.router.navigate('/' + n) }) : null,
         react_1.default.createElement(Menu_1.Notices, null),
         react_1.default.createElement(Menu_1.Menu, null),
+        react_1.default.createElement(Backup_1.BackupSync, null),
         toast ? react_1.default.createElement("div", { className: "toast", role: "status" }, toast) : null,
         react_1.default.createElement(LogoShow_1.Curtain, null));
 }
@@ -17439,6 +17443,7 @@ const events_1 = require("apps/mobile/src/core/events.js");
 const format_1 = require("apps/mobile/src/core/format.js");
 const store_1 = require("apps/mobile/src/state/store.js");
 const events_2 = require("apps/mobile/src/ui/events.js");
+const Live_1 = require("apps/mobile/src/ui/Live.js");
 const kit_1 = require("apps/mobile/src/ui/kit.js");
 const FILTERS = [['todo', 'Todo'], ['mio', 'Para ti'], ['concierto', 'Conciertos'], ['teatro', 'Teatro'], ['gratis', 'Gratis'], ['cine', 'Cine'], ['feria', 'Ferias'], ['expo', 'Exposiciones'], ['lucha', 'Lucha libre']];
 /** Agenda por día: conciertos, teatro y actividades gratuitas con fecha real. */
@@ -17462,6 +17467,7 @@ function Agenda() {
             react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { paddingHorizontal: 20, gap: 8 } }, FILTERS.map(([k, l]) => react_1.default.createElement(kit_1.Pill, { key: k, title: l, on: f === k, onPress: () => { setF(k); setMore(14); } }))),
             f === 'mio' ? react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20 } },
                 react_1.default.createElement(kit_1.Btn, { title: keys.length ? 'Cambiar mi música' : 'Elegir mi música', icon: "music", tone: keys.length ? 'quiet' : 'primary', onPress: () => setEdit(true) })) : null,
+            f === 'todo' || f === 'concierto' || f === 'teatro' ? react_1.default.createElement(Live_1.LiveShows, null) : null,
             season.length ? react_1.default.createElement(react_native_1.View, { style: { gap: 12 } },
                 react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20 } },
                     react_1.default.createElement(kit_1.T, { kind: "head", heading: true }, "Abierto varios d\u00EDas")),
@@ -17880,6 +17886,8 @@ const catalog_1 = require("apps/mobile/src/core/catalog.js");
 const i18n_1 = require("apps/mobile/src/core/i18n.js");
 require("apps/mobile/src/core/dictionary.js");
 const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const backup_1 = require("apps/mobile/src/core/backup.js");
+const net_1 = require("apps/mobile/src/core/net.js");
 const notice_1 = require("apps/mobile/src/state/notice.js");
 const location_1 = require("apps/mobile/src/state/location.js");
 const storage_1 = require("apps/mobile/src/state/storage.js");
@@ -17892,7 +17900,9 @@ function useStore() {
 }
 const useTheme = () => useStore().t;
 exports.useTheme = useTheme;
-const fresh = () => ({ avatar: 'solo', dares: [], checks: [], guided: false, lang: (0, i18n_1.deviceLang)(), visitor: 'local', artists: [], favs: [], reviews: {}, theme: 'ultramar', onboarded: false, name: '', request: (0, engine_1.defaultRequest)(), saved: [] });
+const fresh = () => ({ avatar: 'solo', dares: [], checks: [], guided: false, lang: (0, i18n_1.deviceLang)(), visitor: 'local', artists: [], favs: [], reviews: {}, theme: 'ultramar', onboarded: false, name: '', request: (0, engine_1.defaultRequest)(), saved: [], secret: (0, net_1.randomId)(24), groups: [], code: null });
+/** Lo que viaja al respaldo. */
+const pack = (s) => ({ v: 1, saved: s.saved, favs: s.favs, reviews: s.reviews, artists: s.artists, dares: s.dares, groups: s.groups, name: s.name, avatar: s.avatar, secret: s.secret, music: s.request.music ?? [] });
 function StoreProvider({ children }) {
     const [state, setState] = (0, react_1.useState)(fresh);
     const [ready, setReady] = (0, react_1.useState)(false);
@@ -17915,12 +17925,16 @@ function StoreProvider({ children }) {
             request.interests = request.interests.filter((c) => catalog_1.LIVE_CATEGORIES.includes(c));
             // El catálogo de demostración ya no existe: se descartan planes con lugares que no están.
             const saved = (p.saved ?? []).filter((x) => x.stops.every((s) => (0, catalog_1.hasPlace)(s.placeId)));
-            setState({ ...base, ...p, favs: (p.favs ?? []).filter(catalog_1.hasPlace), reviews: p.reviews ?? {}, saved, request });
+            setState({ ...base, ...p, favs: (p.favs ?? []).filter(catalog_1.hasPlace), reviews: p.reviews ?? {}, saved, request, secret: p.secret ?? base.secret, groups: p.groups ?? [], code: p.code ?? null });
             setReady(true);
         });
     }, []);
     (0, react_1.useEffect)(() => { if (ready)
         void (0, storage_1.save)(state); }, [state, ready]);
+    // Con respaldo activo, cada cambio se sube cifrado unos segundos después.
+    const mine = (0, react_1.useMemo)(() => pack(state), [state.saved, state.favs, state.reviews, state.artists, state.dares, state.groups, state.name, state.avatar, state.secret, state.request.music]);
+    (0, react_1.useEffect)(() => { if (!ready || !state.code)
+        return; const c = state.code, t = setTimeout(() => void (0, backup_1.pushBackup)(c, mine).catch(() => undefined), 4000); return () => clearTimeout(t); }, [mine, state.code, ready]);
     const patch = (0, react_1.useCallback)((p) => {
         latest.current = { ...latest.current, ...p };
         setState((s) => ({ ...s, request: { ...s.request, ...p } }));
@@ -17953,7 +17967,8 @@ function StoreProvider({ children }) {
         finishOnboarding: () => setState((s) => ({ ...s, onboarded: true })),
         findPlan: (id) => drafts[id] ?? state.saved.find((p) => p.id === id) ?? result.plans.find((p) => p.id === id),
         isSaved: (id) => state.saved.some((p) => p.id === id),
-        toggleSaved: (p) => { const had = state.saved.some((x) => x.id === p.id); (0, notice_1.notify)(had ? { text: 'Lo quitamos de Mis planes' } : { text: 'Guardado en Mis planes', go: '/planes', label: 'Ver mis planes' }); setState((s) => ({ ...s, saved: s.saved.some((x) => x.id === p.id) ? s.saved.filter((x) => x.id !== p.id) : [p, ...s.saved] })); },
+        toggleSaved: (p) => { const had = state.saved.some((x) => x.id === p.id); if (!had)
+            (0, net_1.track)('plan_guardado'); (0, notice_1.notify)(had ? { text: 'Lo quitamos de Mis planes' } : { text: 'Guardado en Mis planes', go: '/planes', label: 'Ver mis planes' }); setState((s) => ({ ...s, saved: s.saved.some((x) => x.id === p.id) ? s.saved.filter((x) => x.id !== p.id) : [p, ...s.saved] })); },
         toggleFav: (id) => { if (!state.favs.includes(id))
             (0, notice_1.notify)({ text: 'Guardado en Favoritos', go: '/planes?tab=favoritos', label: 'Ver' }); setState((s) => ({ ...s, favs: s.favs.includes(id) ? s.favs.filter((x) => x !== id) : [id, ...s.favs] })); },
         toggleDare: (id) => setState((s) => ({ ...s, dares: s.dares.includes(id) ? s.dares.filter((x) => x !== id) : [...s.dares, id] })),
@@ -17963,6 +17978,10 @@ function StoreProvider({ children }) {
             reviews[id] = r;
         else
             delete reviews[id]; return { ...s, reviews }; }),
+        addGroup: (g) => setState((s) => ({ ...s, groups: [g, ...s.groups.filter((x) => x.id !== g.id)].slice(0, 30) })),
+        setCode: (code) => setState((s) => ({ ...s, code })),
+        snapshot: () => pack(state),
+        restore: (x) => { const b = (x ?? {}), add = (b.saved ?? []).filter((p) => p?.stops?.every((s) => (0, catalog_1.hasPlace)(s.placeId)) && !state.saved.some((q) => q.id === p.id)); setState((s) => ({ ...s, saved: [...s.saved, ...add], favs: [...new Set([...s.favs, ...(b.favs ?? []).filter(catalog_1.hasPlace)])], reviews: { ...(b.reviews ?? {}), ...s.reviews }, artists: [...new Set([...s.artists, ...(b.artists ?? [])])], dares: [...new Set([...s.dares, ...(b.dares ?? [])])], groups: [...s.groups, ...(b.groups ?? []).filter((g) => !s.groups.some((y) => y.id === g.id))], name: s.name || b.name || '', avatar: s.name ? s.avatar : b.avatar ?? s.avatar, secret: b.secret ?? s.secret, request: { ...s.request, ...(b.music && !s.request.music?.length ? { music: b.music } : {}) } })); return add.length; },
         reset: () => { void (0, storage_1.wipe)(); setState(fresh()); setDrafts({}); setResult({ plans: [], reasons: [] }); },
     }), [state, ready, result, understood, drafts, here, patch, generate, putPlan]);
     return react_1.default.createElement(Ctx.Provider, { value: value }, children);
@@ -20519,6 +20538,142 @@ Escribe y manda un mensaje como hace cien años. De 12:00 a 14:00.|Write and sen
 Actividades para niñas y niños en vacaciones, de 11:00 a 16:00. Las horas son sugeridas.|Holiday activities for children, 11 am to 4 pm. Times are suggestions.|Activités pour les enfants en vacances, de 11 h à 16 h. Les heures sont suggérées.
 Obra ligada al Instituto Politécnico Nacional, hasta el 31 de enero, de 10:00 a 17:00. Las horas son sugeridas.|Art linked to the Instituto Politécnico Nacional, until January 31, 10 am to 5 pm. Times are suggestions.|Œuvres liées à l’Instituto Politécnico Nacional, jusqu’au 31 janvier, de 10 h à 17 h. Les heures sont suggérées.
 General $70; martes y miércoles $50.|General $70; Tuesdays and Wednesdays $50.|Plein tarif 70 $ ; mardi et mercredi 50 $.
+Que voten tus amigos|Let your friends vote|Faites voter vos amis
+Tu enlace está listo|Your link is ready|Votre lien est prêt
+Quien lo abra vota y dice si va. No necesita descargar nada ni crear una cuenta.|Anyone who opens it can vote and say if they’re in. No download or account needed.|Toute personne qui l’ouvre vote et dit si elle vient. Sans téléchargement ni compte.
+Copiar enlace|Copy link|Copier le lien
+Enlace copiado|Link copied|Lien copié
+No se pudo copiar. Mantén presionado el enlace.|Couldn’t copy. Press and hold the link.|Copie impossible. Appuyez longuement sur le lien.
+Ver la votación|See the vote|Voir le vote
+Cada quien elige entre tu parada y otras opciones cercanas, o propone la suya. El plan se queda con lo más votado.|Everyone picks between your stop and other nearby options, or suggests their own. The plan keeps the top votes.|Chacun choisit entre votre étape et d’autres options proches, ou propose la sienne. La sortie garde les plus votées.
+Crear enlace|Create link|Créer le lien
+Creando tu enlace|Creating your link|Création du lien
+Quien tenga el enlace ve los nombres y votos. Se borra solo a los 90 días.|Anyone with the link sees names and votes. It deletes itself after 90 days.|Toute personne ayant le lien voit les noms et les votes. Il s’efface au bout de 90 jours.
+¿Te late?|Are you in?|Ça vous dit ?
+Vota y dime si vas|Vote and tell me if you’re coming|Votez et dites-moi si vous venez
+Para tus historias|For your stories|Pour vos stories
+Imagen para historias|Image for stories|Image pour stories
+Imagen de tu plan|Image of your plan|Image de votre sortie
+No se pudo crear la imagen en este navegador.|Couldn’t create the image in this browser.|Impossible de créer l’image dans ce navigateur.
+Dibujando tu plan|Drawing your plan|Nous dessinons votre sortie
+Compartir imagen|Share image|Partager l’image
+Guardar imagen|Save image|Enregistrer l’image
+Imagen guardada en tus descargas|Image saved to your downloads|Image enregistrée dans vos téléchargements
+Medida vertical para Instagram, TikTok y estados de WhatsApp. Lleva el crédito de las fotos.|Vertical size for Instagram, TikTok and WhatsApp status. It includes photo credits.|Format vertical pour Instagram, TikTok et statuts WhatsApp. Avec le crédit des photos.
+Fotos|Photos|Photos
+Incluye imágenes ilustrativas.|Includes illustrative images.|Contient des images d’illustration.
+Compartir como texto|Share as text|Partager en texte
+Plan en grupo|Group plan|Sortie de groupe
+Este plan tiene un lugar que ya no está|This plan has a place that’s gone|Cette sortie contient un lieu disparu
+Este enlace ya no existe|This link no longer exists|Ce lien n’existe plus
+No pudimos abrir la votación|We couldn’t open the vote|Impossible d’ouvrir le vote
+Abriendo la votación|Opening the vote|Ouverture du vote
+Las votaciones se borran solas a los 90 días. Pide un enlace nuevo o arma tu propio plan.|Votes delete themselves after 90 days. Ask for a new link or build your own plan.|Les votes s’effacent au bout de 90 jours. Demandez un nouveau lien ou composez votre sortie.
+Intentar otra vez|Try again|Réessayer
+Armar mi plan|Build my plan|Composer ma sortie
+Voy|I’m in|J’y vais
+Quizá|Maybe|Peut-être
+No puedo|I can’t|Pas dispo
+Dinos si vas, quizá o no puedes|Tell us: in, maybe or can’t|Dites-nous : oui, peut-être ou non
+Tu voto quedó guardado|Your vote is saved|Votre vote est enregistré
+Tú invitas|You’re hosting|C’est vous qui invitez
+{0} te invita|{0} invites you|{0} vous invite
+1 va|1 going|1 vient
+{0} van|{0} going|{0} viennent
+1 va, {0} quizá|1 going, {0} maybe|1 vient, {0} peut-être
+{0} van, {1} quizá|{0} going, {1} maybe|{0} viennent, {1} peut-être
+Votación cerrada. Este es el plan final.|Voting closed. This is the final plan.|Vote clos. Voici la sortie finale.
+¿Vas?|Are you in?|Vous venez ?
+Parada {0}|Stop {0}|Étape {0}
+Parada {0}: elige una|Stop {0}: pick one|Étape {0} : choisissez
+Parada {0}: la función no se mueve|Stop {0}: the show stays put|Étape {0} : le spectacle ne bouge pas
+1 voto|1 vote|1 vote
+{0} votos|{0} votes|{0} votes
+{0}. {1} votos|{0}. {1} votes|{0}. {1} votes
+Ver detalles|See details|Voir les détails
+Proponer otro lugar|Suggest another place|Proposer un autre lieu
+Plan final|Final plan|Sortie finale
+Así va quedando|How it’s shaping up|Voici où on en est
+Abrir el plan con ruta|Open the plan with route|Ouvrir la sortie avec l’itinéraire
+Guardar en Mis planes|Save to My plans|Enregistrer dans Mes sorties
+Cambiar mi voto|Change my vote|Changer mon vote
+Votar|Vote|Voter
+Invitar por WhatsApp|Invite on WhatsApp|Inviter par WhatsApp
+Cerrando|Closing|Clôture
+Cerrar votación con lo que va ganando|Close the vote with the current winners|Clore le vote avec les choix en tête
+Armar mi propio plan|Build my own plan|Composer ma propre sortie
+Enviando|Sending|Envoi
+Enviar mi voto|Send my vote|Envoyer mon vote
+Votaciones|Votes|Votes
+Esto funciona en la web de Qué plan?, no en esta vista previa.|This works on the Qué plan? website, not in this preview.|Cela fonctionne sur le site Qué plan?, pas dans cet aperçu.
+Sin conexión. Revisa tu internet e intenta otra vez.|No connection. Check your internet and try again.|Pas de connexion. Vérifiez votre internet et réessayez.
+No se pudo completar|Couldn’t complete that|Opération impossible
+Espera un momento|Wait a moment|Patientez un instant
+La votación ya cerró|Voting has closed|Le vote est clos
+El grupo está lleno|The group is full|Le groupe est complet
+Tu fin de semana|Your weekend|Votre week-end
+Tres planes para este fin|Three plans for this weekend|Trois sorties pour ce week-end
+Salen de tu zona, tus gustos, tu presupuesto y el clima. Cambian cada semana.|Based on your area, tastes, budget and the weather. They change every week.|Selon votre quartier, vos goûts, votre budget et la météo. Elles changent chaque semaine.
+Pronóstico: MET Norway, CC BY 4.0|Forecast: MET Norway, CC BY 4.0|Prévisions : MET Norway, CC BY 4.0
+{0}°, sin lluvia|{0}°, no rain|{0}°, sans pluie
+{0}°, con lluvia|{0}°, rain|{0}°, pluie
+{0}°, lluvia fuerte|{0}°, heavy rain|{0}°, forte pluie
+{0}°, quizá llovizna|{0}°, maybe drizzle|{0}°, bruine possible
+va bajo techo|it’s all indoors|tout est à l’abri
+Hecho a tu gusto|Made for you|À votre goût
+Por la música que escuchas|For the music you like|Pour la musique que vous aimez
+Con función incluida|With a show included|Avec un spectacle
+Para la noche|For the night|Pour la soirée
+Con tu presupuesto y tu hora no sale nada para este fin. Cambia las condiciones y vuelve.|Nothing fits your budget and time this weekend. Change the conditions and come back.|Rien ne correspond à votre budget et à votre horaire ce week-end. Changez les conditions et revenez.
+Recuérdamelo cada jueves|Remind me every Thursday|Rappelez-le-moi chaque jeudi
+Se agrega a tu calendario y te avisa los jueves a las 6 de la tarde. Lo quitas cuando quieras.|It’s added to your calendar and alerts you Thursdays at 6 pm. Remove it anytime.|Il s’ajoute à votre calendrier et vous prévient le jeudi à 18 h. Supprimez-le quand vous voulez.
+Calendario del iPhone|iPhone Calendar|Calendrier de l’iPhone
+Qué plan? Tu fin de semana|Qué plan? Your weekend|Qué plan? Votre week-end
+Tres planes según el clima y tus gustos|Three plans based on weather and tastes|Trois sorties selon la météo et vos goûts
+Cambia cada semana|Changes every week|Change chaque semaine
+{0} planes listos según el clima y tus gustos|{0} plans ready, based on weather and tastes|{0} sorties prêtes selon la météo et vos goûts
+Respaldo|Backup|Sauvegarde
+Respaldo de mis planes|Back up my plans|Sauvegarde de mes sorties
+Activo. Ver mi código|On. See my code|Active. Voir mon code
+Lleva tus planes a otro teléfono sin crear cuenta|Move your plans to another phone without an account|Emportez vos sorties sur un autre téléphone, sans compte
+Respaldo activo. Ver mi código|Backup on. See my code|Sauvegarde active. Voir mon code
+Solo están en este teléfono. Respáldalos sin crear cuenta|They’re only on this phone. Back them up without an account|Uniquement sur ce téléphone. Sauvegardez-les sans compte
+El respaldo funciona por ahora en la web de Qué plan?.|Backup works on the Qué plan? website for now.|La sauvegarde fonctionne pour l’instant sur le site Qué plan?.
+Tus planes se respaldan solos. Con este código los abres en otro teléfono. Guárdalo: sin él no podemos recuperarlos.|Your plans back up on their own. This code opens them on another phone. Keep it: without it we can’t recover them.|Vos sorties se sauvegardent seules. Ce code les ouvre sur un autre téléphone. Gardez-le : sans lui, rien n’est récupérable.
+Copiar código|Copy code|Copier le code
+Código copiado|Code copied|Code copié
+No se pudo copiar|Couldn’t copy|Copie impossible
+Apagar y borrar de la nube|Turn off and delete from the cloud|Désactiver et effacer du cloud
+Quien tenga el código puede ver tus planes. No lo compartas.|Anyone with the code can see your plans. Don’t share it.|Toute personne ayant le code peut voir vos sorties. Ne le partagez pas.
+Sin correo ni contraseña. Tu teléfono cifra tus planes, favoritos y opiniones con un código que solo tienes tú.|No email or password. Your phone encrypts your plans, favourites and reviews with a code only you have.|Sans e-mail ni mot de passe. Votre téléphone chiffre sorties, favoris et avis avec un code que vous seul avez.
+Preparando|Getting ready|Préparation
+Activar respaldo|Turn on backup|Activer la sauvegarde
+¿Ya tienes un código?|Already have a code?|Vous avez déjà un code ?
+Código de respaldo|Backup code|Code de sauvegarde
+Recuperar mis planes|Recover my plans|Récupérer mes sorties
+El código tiene 16 letras y números. Revísalo.|The code has 16 letters and numbers. Check it.|Le code comporte 16 lettres et chiffres. Vérifiez-le.
+No encontramos ese código. Revisa letra por letra.|We couldn’t find that code. Check it letter by letter.|Code introuvable. Vérifiez lettre par lettre.
+El respaldo no se pudo abrir con ese código.|The backup couldn’t be opened with that code.|La sauvegarde n’a pas pu s’ouvrir avec ce code.
+Recuperamos 1 plan|We recovered 1 plan|1 sortie récupérée
+Recuperamos {0} planes|We recovered {0} plans|{0} sorties récupérées
+Respaldo borrado de la nube|Backup deleted from the cloud|Sauvegarde effacée du cloud
+¿Algo ya cambió? Avísanos|Has something changed? Tell us|Quelque chose a changé ? Dites-le
+Cerró o ya no existe|It closed or is gone|Fermé ou disparu
+Cambió el horario|The hours changed|Les horaires ont changé
+Cambió el precio|The price changed|Le prix a changé
+Otro dato está mal|Something else is wrong|Une autre info est fausse
+Todo sigue igual|Everything is the same|Rien n’a changé
+Gracias. Con dos avisos iguales lo mostramos a todos.|Thanks. With two matching reports we show it to everyone.|Merci. Dès deux signalements identiques, nous l’affichons à tous.
+Varias personas avisaron que cerró. Llama o revisa Google Maps antes de ir.|Several people reported it closed. Call or check Google Maps before going.|Plusieurs personnes signalent une fermeture. Appelez ou vérifiez Google Maps avant d’y aller.
+Varias personas avisaron que cambió el horario. Confírmalo antes de ir.|Several people reported new hours. Confirm before going.|Plusieurs personnes signalent de nouveaux horaires. Vérifiez avant d’y aller.
+Varias personas avisaron que cambió el precio. Lleva un poco más.|Several people reported a new price. Bring a little extra.|Plusieurs personnes signalent un nouveau prix. Prévoyez un peu plus.
+Varias personas avisaron que un dato cambió. Confírmalo antes de ir.|Several people reported a change. Confirm before going.|Plusieurs personnes signalent un changement. Vérifiez avant d’y aller.
+Para negocios|For businesses|Pour les entreprises
+Aparece en Qué plan?|Get listed on Qué plan?|Figurez sur Qué plan?
+Privacidad|Privacy|Confidentialité
+Qué guardamos y qué no|What we keep and what we don’t|Ce que nous gardons ou non
+Boletos a la venta ahora|Tickets on sale now|Billets en vente
+Cartelera al momento de Ticketmaster|Live listings from Ticketmaster|Programme en direct de Ticketmaster
 `;
 exports.UI_MORE = ROWS.trim().split('\n').map((l) => l.split('|'));
 
@@ -20642,6 +20797,111 @@ function planExperience(x, r, now = new Date()) {
 /** Costo por persona sin traslados, para la tarjeta. Incluye solo precios conocidos. */
 const pricePer = (x, r) => x.stops.filter((s) => s !== LUCHA).reduce((a, s) => a + (0, engine_1.costOf)((0, catalog_1.placeById)(s), { people: r.people, date: '2027-01-05', ...(r.foreign ? { foreign: true } : {}) }) / r.people, 0);
 exports.pricePer = pricePer;
+
+},
+"apps/mobile/src/core/backup.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.dropBackup = exports.pushBackup = exports.showCode = exports.readCode = exports.newCode = exports.canBackup = void 0;
+exports.seal = seal;
+exports.unseal = unseal;
+exports.pullBackup = pullBackup;
+const net_1 = require("apps/mobile/src/core/net.js");
+/**
+ * RESPALDO SIN CUENTA. Un código de 16 letras abre los datos en otro teléfono.
+ * El teléfono cifra (AES-GCM) antes de enviar: el servidor guarda algo que no puede leer ni relacionar con nadie.
+ */
+const ALPHA = 'abcdefghjkmnpqrstuvwxyz23456789';
+const C = () => globalThis.crypto;
+const canBackup = () => !!C()?.subtle;
+exports.canBackup = canBackup;
+const newCode = () => (0, net_1.randomId)(16);
+exports.newCode = newCode;
+const readCode = (s) => { const c = s.toLowerCase().replace(/[^a-z0-9]/g, ''); return c.length === 16 && [...c].every((x) => ALPHA.includes(x)) ? c : null; };
+exports.readCode = readCode;
+const showCode = (c) => c.toUpperCase().replace(/(.{4})(?=.)/g, '$1-');
+exports.showCode = showCode;
+const enc = (s) => new TextEncoder().encode(s);
+const b64 = (a) => { let s = ''; for (let i = 0; i < a.length; i += 8192)
+    s += String.fromCharCode(...a.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const un64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+/** Del código salen dos cosas distintas: el nombre del archivo y la llave. Con una no se obtiene la otra. */
+async function derive(code) {
+    const s = C().subtle, raw = await s.importKey('raw', enc(code), 'PBKDF2', false, ['deriveBits']);
+    const bits = new Uint8Array(await s.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc('queplan-respaldo-v1'), iterations: 150000 }, raw, 416));
+    return { k: [...bits.slice(0, 20)].map((x) => x.toString(16).padStart(2, '0')).join(''), key: await s.importKey('raw', bits.slice(20, 52), 'AES-GCM', false, ['encrypt', 'decrypt']) };
+}
+async function seal(code, data) {
+    const { k, key } = await derive(code), iv = C().getRandomValues(new Uint8Array(12)), x = new Uint8Array(await C().subtle.encrypt({ name: 'AES-GCM', iv }, key, enc(JSON.stringify(data)))), all = new Uint8Array(12 + x.length);
+    all.set(iv);
+    all.set(x, 12);
+    return { k, data: b64(all) };
+}
+async function unseal(code, data) {
+    const { key } = await derive(code), a = un64(data);
+    return JSON.parse(new TextDecoder().decode(await C().subtle.decrypt({ name: 'AES-GCM', iv: a.slice(0, 12) }, key, a.slice(12))));
+}
+const pushBackup = async (code, data) => (0, net_1.call)('respaldo', { body: await seal(code, data) });
+exports.pushBackup = pushBackup;
+async function pullBackup(code) {
+    const { k } = await derive(code), r = await (0, net_1.call)(`respaldo?k=${k}`);
+    if ((0, net_1.failed)(r))
+        return { error: r.error === 'No existe' ? 'No encontramos ese código. Revisa letra por letra.' : r.error };
+    try {
+        return await unseal(code, r.data);
+    }
+    catch {
+        return { error: 'El respaldo no se pudo abrir con ese código.' };
+    }
+}
+const dropBackup = async (code) => (0, net_1.call)('respaldo', { body: { do: 'borrar', k: (await derive(code)).k } });
+exports.dropBackup = dropBackup;
+
+},
+"apps/mobile/src/core/net.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.track = exports.failed = exports.SITE = void 0;
+exports.apiBase = apiBase;
+exports.call = call;
+exports.randomId = randomId;
+/** Dirección pública de la web: los enlaces para compartir siempre apuntan aquí. */
+exports.SITE = 'https://queplan-app.vercel.app';
+/** En la web las funciones viven en el mismo sitio; en el teléfono, en la dirección pública. null: vista previa sin servidor. */
+function apiBase() {
+    const env = typeof process === 'undefined' ? undefined : process.env.EXPO_PUBLIC_API_URL, at = globalThis.location?.hostname;
+    if (env)
+        return env;
+    if (!at)
+        return exports.SITE;
+    return /(^|\.)vercel\.app$|queplan|^localhost$/.test(at) ? '' : null;
+}
+async function call(path, init = {}) {
+    const b = apiBase();
+    if (b === null)
+        return { error: 'Esto funciona en la web de Qué plan?, no en esta vista previa.' };
+    try {
+        const r = await fetch(`${b}/api/${path}`, { headers: { ...(init.secret ? { 'x-quien': init.secret } : {}), ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(init.body === undefined ? {} : { method: 'POST', body: JSON.stringify(init.body) }) });
+        const d = (await r.json());
+        return r.ok ? d : { error: d.error ?? 'No se pudo completar' };
+    }
+    catch {
+        return { error: 'Sin conexión. Revisa tu internet e intenta otra vez.' };
+    }
+}
+const failed = (x) => typeof x === 'object' && x !== null && 'error' in x;
+exports.failed = failed;
+/** Azar del sistema cuando existe. */
+function randomId(n) {
+    const A = 'abcdefghjkmnpqrstuvwxyz23456789', c = globalThis.crypto, a = new Uint8Array(n);
+    if (c?.getRandomValues)
+        c.getRandomValues(a);
+    else
+        for (let i = 0; i < n; i++)
+            a[i] = Math.floor(Math.random() * 256);
+    return [...a].map((x) => A[x % A.length]).join('');
+}
+/** Medición anónima: qué funciones se usan. Nunca lleva nombres, textos ni ubicación. */
+const track = (name, data) => { globalThis.va?.('event', { name, ...(data ? { data } : {}) }); };
+exports.track = track;
 
 },
 "apps/mobile/src/state/notice.js":(module,exports,require)=>{"use strict";
@@ -20963,7 +21223,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.isNight = exports.hasShot = void 0;
+exports.isNight = exports.hasShot = exports.ambientOf = void 0;
 exports.Illus = Illus;
 exports.Poster = Poster;
 exports.Pic = Pic;
@@ -20990,6 +21250,8 @@ const MOOD_OF = {
     amigos: [], pareja: [], arte: [], parque: ['jardinchap', 'audiorama'], teatro: [], lucha: [], baile: ['esquinabaile'], familia: [], portada: [],
 };
 const BY_PLACE = new Map(Object.entries(MOOD_OF).flatMap(([k, v]) => v.map((x) => [x, k])));
+const ambientOf = (id) => ambient(id);
+exports.ambientOf = ambientOf;
 const ambient = (id) => (id.startsWith('amb:') ? id.slice(4) : shot(id) ? null : BY_PLACE.get(id) ?? null);
 /** Aviso sobre la foto cuando la imagen es de ambiente y no del lugar. */
 function Illus({ id, style, short }) {
@@ -21409,6 +21671,69 @@ const whatsappUrl = (text) => `https://wa.me/?text=${q(text)}`;
 exports.whatsappUrl = whatsappUrl;
 
 },
+"apps/mobile/src/ui/Live.js":(module,exports,require)=>{"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.LiveShows = LiveShows;
+const react_1 = __importStar(require("react"));
+const react_native_1 = require("react-native");
+const format_1 = require("apps/mobile/src/core/format.js");
+const net_1 = require("apps/mobile/src/core/net.js");
+const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const store_1 = require("apps/mobile/src/state/store.js");
+const kit_1 = require("apps/mobile/src/ui/kit.js");
+let cache = null;
+const live = () => (cache ??= (0, net_1.call)('cartelera').then((x) => ((0, net_1.failed)(x) || !x.on ? [] : x.events ?? [])));
+/** Cartelera al momento de Ticketmaster. No aparece mientras no esté conectada. */
+function LiveShows() {
+    const { t } = (0, store_1.useStore)(), [l, setL] = (0, react_1.useState)([]);
+    (0, react_1.useEffect)(() => { let on = true; void live().then((x) => { if (on)
+        setL(x); }); return () => { on = false; }; }, []);
+    if (!l.length)
+        return null;
+    return (react_1.default.createElement(react_native_1.View, { style: { gap: 12 } },
+        react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20 } },
+            react_1.default.createElement(kit_1.T, { kind: "head", heading: true }, "Boletos a la venta ahora"),
+            react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Cartelera al momento de Ticketmaster")),
+        react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { paddingHorizontal: 20, gap: 12 } }, l.slice(0, 30).map((e) => react_1.default.createElement(kit_1.Tap, { key: e.id, onPress: () => { (0, net_1.track)('boletos'); (0, kit_1.open)(e.url); }, label: `${e.title}, ${e.venue}`, style: [(0, kit_1.card)(t), { width: 230, padding: 16, gap: 4, borderRadius: tokens_1.RADIUS.m }] },
+            react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.primary }, `${(0, format_1.capital)((0, format_1.longDate)(e.date))}${e.time ? `, ${e.time}` : ''}`),
+            react_1.default.createElement(kit_1.T, { kind: "head", raw: true, lines: 2 }, e.title),
+            react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.sub, lines: 2 }, e.venue))))));
+}
+
+},
 "apps/mobile/src/screens/Builder.js":(module,exports,require)=>{"use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -21754,6 +22079,7 @@ const status_1 = require("apps/mobile/src/core/status.js");
 const tokens_1 = require("apps/mobile/src/design/tokens.js");
 const store_1 = require("apps/mobile/src/state/store.js");
 const kit_1 = require("apps/mobile/src/ui/kit.js");
+const Report_1 = require("apps/mobile/src/ui/Report.js");
 const Reviews_1 = require("apps/mobile/src/ui/Reviews.js");
 const GetThere_1 = require("apps/mobile/src/ui/GetThere.js");
 const events_1 = require("apps/mobile/src/ui/events.js");
@@ -21860,6 +22186,7 @@ function PlaceSheet({ id, onClose }) {
             react_1.default.createElement(kit_1.T, { style: { paddingTop: 4, fontSize: 17 } }, p.blurb),
             react_1.default.createElement(react_native_1.View, { style: { paddingTop: 6 } },
                 react_1.default.createElement(Reviews_1.Detail, { id: p.id }))),
+        react_1.default.createElement(Report_1.Warned, { id: p.id }),
         react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 10 } },
             react_1.default.createElement(kit_1.Btn, { title: "Armar plan aqu\u00ED", style: { flex: 1.3, paddingHorizontal: 12 }, onPress: () => { const plan = (0, engine_1.planWith)(p, request); putPlan(plan); onClose(); router.push(`/plan/${plan.id}`); } }),
             react_1.default.createElement(kit_1.Btn, { title: "C\u00F3mo llegar", tone: "quiet", style: { flex: 1, paddingHorizontal: 10 }, onPress: () => (0, kit_1.open)((0, links_1.mapsUrl)(p)) })),
@@ -21892,6 +22219,7 @@ function PlaceSheet({ id, onClose }) {
         react_1.default.createElement(react_native_1.View, { style: { gap: 8, paddingTop: 12 } },
             react_1.default.createElement(kit_1.T, { kind: "head", heading: true }, "Tu opini\u00F3n"),
             react_1.default.createElement(MyReview, { id: p.id })),
+        react_1.default.createElement(Report_1.Report, { id: p.id }),
         react_1.default.createElement(react_native_1.View, { style: { gap: 2, paddingTop: 12 } },
             react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, `Datos consultados el ${(0, format_1.longDate)(p.checkedOn)}${p.sources.length ? ' en:' : '. Confírmalos antes de ir.'}`),
             p.sources.map((s) => react_1.default.createElement(kit_1.Tap, { key: s.url + s.who, onPress: () => (0, kit_1.open)(s.url), label: `Fuente: ${s.who}`, style: { minHeight: 36, justifyContent: 'center' } },
@@ -21921,6 +22249,97 @@ function statusNow(p, now = new Date()) {
         return { open: true, text: `Abierto hasta ${(0, format_1.clock)(today[1])}` };
     return { open: false, text: 'Ya cerró' };
 }
+
+},
+"apps/mobile/src/ui/Report.js":(module,exports,require)=>{"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Warned = Warned;
+exports.Report = Report;
+const react_1 = __importStar(require("react"));
+const react_native_1 = require("react-native");
+const net_1 = require("apps/mobile/src/core/net.js");
+const reports_1 = require("apps/mobile/src/core/reports.js");
+const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const store_1 = require("apps/mobile/src/state/store.js");
+const kit_1 = require("apps/mobile/src/ui/kit.js");
+/** Aviso de otras personas, si ya son varias. */
+function Warned({ id }) {
+    const { t } = (0, store_1.useStore)(), [txt, setTxt] = (0, react_1.useState)(null);
+    (0, react_1.useEffect)(() => { let on = true; setTxt(null); void (0, reports_1.reports)().then((s) => { if (on)
+        setTxt((0, reports_1.verdict)(s[id])); }); return () => { on = false; }; }, [id]);
+    return txt ? react_1.default.createElement(react_native_1.View, { style: { backgroundColor: t.warnBg, borderRadius: tokens_1.RADIUS.m, padding: 14 } },
+        react_1.default.createElement(kit_1.T, { color: t.warnInk }, txt)) : null;
+}
+/** «Esto ya cambió»: un toque, sin escribir nada. */
+function Report({ id }) {
+    const { t, secret } = (0, store_1.useStore)(), [open, setOpen] = (0, react_1.useState)(false), [done, setDone] = (0, react_1.useState)('');
+    (0, react_1.useEffect)(() => { setOpen(false); setDone(''); }, [id]);
+    const send = async (k) => { setDone('Enviando'); const r = await (0, reports_1.sendReport)(id, k, secret); setDone((0, net_1.failed)(r) ? r.error : 'Gracias. Con dos avisos iguales lo mostramos a todos.'); if (!(0, net_1.failed)(r))
+        (0, net_1.track)('aviso', { tipo: k }); };
+    return (react_1.default.createElement(react_native_1.View, { style: [(0, kit_1.card)(t), { overflow: 'hidden' }] },
+        react_1.default.createElement(kit_1.Tap, { onPress: () => setOpen(!open), label: "\u00BFAlgo ya cambi\u00F3? Av\u00EDsanos", style: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 16 } },
+            react_1.default.createElement(kit_1.Icon, { name: "flag", color: t.route, size: 21 }),
+            react_1.default.createElement(kit_1.T, { kind: "label", style: { flex: 1 } }, "\u00BFAlgo ya cambi\u00F3? Av\u00EDsanos"),
+            react_1.default.createElement(kit_1.Icon, { name: open ? 'up' : 'down', size: 17, color: t.sub })),
+        open ? done ? react_1.default.createElement(kit_1.T, { color: t.sub, style: { padding: 16, paddingTop: 4 } }, done) : reports_1.CHANGES.map(([k, l]) => react_1.default.createElement(kit_1.Tap, { key: k, onPress: () => void send(k), label: l, style: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, borderTopWidth: 1, borderColor: t.line } },
+            react_1.default.createElement(kit_1.T, null, l))) : null));
+}
+
+},
+"apps/mobile/src/core/reports.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.sendReport = exports.reports = exports.CHANGES = void 0;
+exports.verdict = verdict;
+const net_1 = require("apps/mobile/src/core/net.js");
+exports.CHANGES = [['cerro', 'Cerró o ya no existe'], ['horario', 'Cambió el horario'], ['precio', 'Cambió el precio'], ['otro', 'Otro dato está mal'], ['igual', 'Todo sigue igual']];
+let all = null;
+const reports = () => (all ??= (0, net_1.call)('aviso').then((x) => { if ((0, net_1.failed)(x)) {
+    all = null;
+    return {};
+} return x; }));
+exports.reports = reports;
+/** Qué decir de un lugar con avisos. Uno solo no basta: hacen falta dos personas y que pesen más que los «sigue igual». */
+function verdict(s) {
+    const top = ['cerro', 'horario', 'precio', 'otro'].map((k) => [k, s?.[k] ?? 0]).sort((a, b) => b[1] - a[1])[0];
+    if (top[1] < 2 || top[1] <= (s?.igual ?? 0))
+        return null;
+    return { cerro: 'Varias personas avisaron que cerró. Llama o revisa Google Maps antes de ir.', horario: 'Varias personas avisaron que cambió el horario. Confírmalo antes de ir.', precio: 'Varias personas avisaron que cambió el precio. Lleva un poco más.', otro: 'Varias personas avisaron que un dato cambió. Confírmalo antes de ir.' }[top[0]];
+}
+const sendReport = (place, kind, secret) => (0, net_1.call)('aviso', { secret, body: { place, kind } });
+exports.sendReport = sendReport;
 
 },
 "apps/mobile/src/ui/Reviews.js":(module,exports,require)=>{"use strict";
@@ -22019,17 +22438,11 @@ exports.Detail = Detail;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.liveReviews = liveReviews;
 const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const net_1 = require("apps/mobile/src/core/net.js");
 let off = false;
-/** En la web la función vive en el mismo sitio; en el teléfono, en EXPO_PUBLIC_API_URL. */
-const base = () => {
-    const env = typeof process === 'undefined' ? undefined : process.env.EXPO_PUBLIC_API_URL, at = globalThis.location;
-    if (env)
-        return env;
-    return at?.protocol === 'https:' && /(^|\.)vercel\.app$|queplan/.test(at.hostname ?? '') ? '' : null;
-};
 /** null: la conexión con Google todavía no está activada, o falló. */
 async function liveReviews(id) {
-    const b = base();
+    const b = (0, net_1.apiBase)();
     if (b === null || off)
         return null;
     try {
@@ -22819,7 +23232,7 @@ const kit_1 = require("apps/mobile/src/ui/kit.js");
 exports.TAB_SPACE = 32;
 const TABS = [['inicio', 'Inicio', 'home'], ['explorar', 'Explorar', 'compass'], ['crear', 'Crear', 'q'], ['planes', 'Mis planes', 'ticket'], ['perfil', 'Perfil', 'user']];
 /** Pestaña que se ilumina en cada pantalla interior. */
-const PARENT = { plan: 'planes', experiencias: 'explorar', agenda: 'explorar', actividades: 'explorar', actividad: 'explorar', catalogo: 'explorar', herramientas: 'explorar', herramienta: 'explorar', resultados: 'crear', sorpresa: 'crear', cuentame: 'crear', armar: 'crear' };
+const PARENT = { plan: 'planes', grupo: 'planes', finde: 'explorar', experiencias: 'explorar', agenda: 'explorar', actividades: 'explorar', actividad: 'explorar', catalogo: 'explorar', herramientas: 'explorar', herramienta: 'explorar', resultados: 'crear', sorpresa: 'crear', cuentame: 'crear', armar: 'crear' };
 /** Bienvenida y gustos van a pantalla completa. Todo lo demás lleva menú. */
 const hasBar = (name) => name !== '' && name !== 'gustos';
 exports.hasBar = hasBar;
@@ -22972,7 +23385,6 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.coverOf = void 0;
 exports.TellButton = TellButton;
 exports.Home = Home;
 exports.Row = Row;
@@ -22990,6 +23402,7 @@ const format_1 = require("apps/mobile/src/core/format.js");
 const i18n_1 = require("apps/mobile/src/core/i18n.js");
 const tokens_1 = require("apps/mobile/src/design/tokens.js");
 const deco_1 = require("apps/mobile/src/ui/deco.js");
+const cover_1 = require("apps/mobile/src/ui/cover.js");
 const hero_1 = require("apps/mobile/src/ui/hero.js");
 const TabBar_1 = require("apps/mobile/src/ui/TabBar.js");
 const store_1 = require("apps/mobile/src/state/store.js");
@@ -22999,6 +23412,8 @@ const photo_1 = require("apps/mobile/src/ui/photo.js");
 const events_2 = require("apps/mobile/src/ui/events.js");
 const Guide_1 = require("apps/mobile/src/ui/Guide.js");
 const Experiences_1 = require("apps/mobile/src/screens/Experiences.js");
+const weekend_1 = require("apps/mobile/src/core/weekend.js");
+const Weekend_1 = require("apps/mobile/src/screens/Weekend.js");
 const Activities_1 = require("apps/mobile/src/screens/Activities.js");
 const Tools_1 = require("apps/mobile/src/screens/Tools.js");
 const LogoShow_1 = require("apps/mobile/src/ui/LogoShow.js");
@@ -23011,15 +23426,6 @@ function Drift({ children }) {
         return; const a = react_native_1.Animated.timing(v, { toValue: 1, duration: 14000, easing: react_native_1.Easing.inOut(react_native_1.Easing.cubic), useNativeDriver: true }); a.start(); return () => a.stop(); }, [still, v]);
     return react_1.default.createElement(react_native_1.Animated.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1.02, 1.16] }) }] } }, children);
 }
-/** La parada más fotogénica representa al plan. */
-const coverOf = (p) => {
-    const own = p.id.startsWith('act-') ? p.stops.find((s) => s.locked) : undefined;
-    if (own)
-        return own.placeId;
-    const day = p.start < 17 * 60, rate = (x) => x.quality + (x.tags.includes('foto') ? 0.1 : 0) + ((0, photo_1.hasShot)(x.id) ? 1 : 0) - (day && (0, photo_1.isNight)(x.id) ? 0.8 : 0);
-    return p.stops.map((s) => (0, catalog_1.placeById)(s.placeId)).reduce((a, b) => (rate(b) > rate(a) ? b : a)).id;
-};
-exports.coverOf = coverOf;
 /** La puerta principal de la app: contar con palabras propias qué se quiere. */
 function TellButton() {
     const { t } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)();
@@ -23053,7 +23459,7 @@ function Home() {
     return (react_1.default.createElement(react_native_1.ScrollView, { style: { flex: 1, backgroundColor: t.bg }, contentContainerStyle: { paddingBottom: TabBar_1.TAB_SPACE }, keyboardShouldPersistTaps: "handled" },
         react_1.default.createElement(react_native_1.View, { style: { height: heroH, backgroundColor: '#0B0D1C', justifyContent: 'space-between', borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' } },
             react_1.default.createElement(Drift, null,
-                react_1.default.createElement(photo_1.Pic, { id: plan ? (0, exports.coverOf)(plan) : catalog_1.ZONES[r.zone].cover })),
+                react_1.default.createElement(photo_1.Pic, { id: plan ? (0, cover_1.coverOf)(plan) : catalog_1.ZONES[r.zone].cover })),
             react_1.default.createElement(photo_1.Shade, { top: true, from: 0, to: 0.95 }),
             react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: inset.top + 12, paddingHorizontal: 20 } },
                 react_1.default.createElement(kit_1.Tap, { onPress: () => (0, LogoShow_1.curtain)(() => undefined), label: "Ver la animaci\u00F3n de Qu\u00E9 plan?" },
@@ -23076,9 +23482,9 @@ function Home() {
                 react_1.default.createElement(kit_1.T, { color: "#D6D9EA" }, "Toca \u00ABArmar mi plan\u00BB y te decimos qu\u00E9 conviene mover."))),
         kept.length ? react_1.default.createElement(Row, { title: "Tus planes guardados", more: () => router.navigate('/planes') }, kept.slice(0, 8).map((p) => (react_1.default.createElement(kit_1.Tap, { key: p.id, onPress: () => router.push(`/plan/${p.id}`), label: `${(0, i18n_1.tr)(p.title)}. ${(0, format_1.longDate)(p.request.date)}`, style: { width: 210, height: 150, borderRadius: tokens_1.RADIUS.m, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: '#0B0D1C' } },
             react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } },
-                react_1.default.createElement(photo_1.Pic, { id: (0, exports.coverOf)(p) })),
+                react_1.default.createElement(photo_1.Pic, { id: (0, cover_1.coverOf)(p) })),
             react_1.default.createElement(photo_1.Shade, { to: 0.9 }),
-            react_1.default.createElement(photo_1.Illus, { id: (0, exports.coverOf)(p), short: true, style: { left: 8, top: 8 } }),
+            react_1.default.createElement(photo_1.Illus, { id: (0, cover_1.coverOf)(p), short: true, style: { left: 8, top: 8 } }),
             react_1.default.createElement(react_native_1.View, { style: { padding: 13 } },
                 react_1.default.createElement(kit_1.T, { kind: "label", color: "#FFFFFF", lines: 2, style: { fontFamily: tokens_1.FONT.strong } }, p.title),
                 react_1.default.createElement(kit_1.T, { kind: "small", color: "#FECC06" }, (0, format_1.longDate)(p.request.date))))))) : null,
@@ -23106,6 +23512,7 @@ function Home() {
                 react_1.default.createElement(deco_1.Sway, { deg: 3, ms: 2200 + l.length * 90 },
                     react_1.default.createElement(deco_1.Sticker, { id: art, size: 92 })),
                 react_1.default.createElement(kit_1.T, { kind: "label", center: true, color: "#11142D", style: { fontFamily: tokens_1.FONT.strong, paddingHorizontal: 4 } }, l)))))),
+        react_1.default.createElement(WeekendCard, null),
         react_1.default.createElement(Row, { title: "Hazlo sin gastar", more: () => router.push('/actividades') }, ideas.map((a) => react_1.default.createElement(Activities_1.ActivityCard, { key: a.id, a: a }))),
         react_1.default.createElement(Row, { title: "Experiencias listas", more: () => router.push('/experiencias') }, [...exp].sort((a, b) => Number((0, photo_1.hasShot)(b.x.cover)) - Number((0, photo_1.hasShot)(a.x.cover))).slice(0, 10).map((x) => react_1.default.createElement(Experiences_1.ExperienceCard, { key: x.x.id, item: x }))),
         react_1.default.createElement(Row, { title: mine.length ? 'Por lo que escuchas' : 'Conciertos, teatro y más', more: () => router.push('/agenda') }, shows.map((x) => react_1.default.createElement(events_2.EventCard, { key: x.e.id, e: x.e, date: x.date, onPress: () => setEv(x.e.id) }))),
@@ -23132,6 +23539,22 @@ function Tile({ title, img, w, h, onPress }) {
         react_1.default.createElement(photo_1.Illus, { id: img }),
         react_1.default.createElement(kit_1.T, { kind: "label", color: "#FFFFFF", style: { padding: 14 } }, title)));
 }
+/** Puerta a la edición semanal. De jueves a domingo va con más fuerza. */
+function WeekendCard() {
+    const { w, picks, days } = (0, Weekend_1.useWeekend)(), router = (0, expo_router_1.useRouter)(), d = days.find((x) => w?.[x]), p = picks[0]?.plan;
+    if (!p)
+        return null;
+    return (react_1.default.createElement(react_native_1.View, { style: { paddingTop: 36, paddingHorizontal: 20 } },
+        react_1.default.createElement(kit_1.Tap, { onPress: () => router.push('/finde'), label: "Tu fin de semana", style: { height: 210, borderRadius: tokens_1.RADIUS.l, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: '#0B0D1C' } },
+            react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } },
+                react_1.default.createElement(photo_1.Pic, { id: (0, cover_1.coverOf)(p) })),
+            react_1.default.createElement(photo_1.Shade, { to: 0.92 }),
+            react_1.default.createElement(photo_1.Illus, { id: (0, cover_1.coverOf)(p) }),
+            react_1.default.createElement(react_native_1.View, { style: { padding: 18, gap: 4 } },
+                react_1.default.createElement(kit_1.T, { kind: "small", color: "#FECC06", style: { fontFamily: tokens_1.FONT.strong } }, d ? `${(0, i18n_1.tr)((0, format_1.longDate)(d))}: ${(0, i18n_1.tr)((0, weekend_1.sky)(w[d]))}` : 'Cambia cada semana'),
+                react_1.default.createElement(deco_1.Title, { kind: "title", size: 30, color: "#FFFFFF" }, "Tu fin de semana"),
+                react_1.default.createElement(kit_1.T, { color: "#E6E8F5" }, `${picks.length} planes listos según el clima y tus gustos`)))));
+}
 function Row({ title, children, more }) {
     const { t } = (0, store_1.useStore)();
     return (react_1.default.createElement(react_native_1.View, { style: { paddingTop: 36, gap: 14 } },
@@ -23149,6 +23572,22 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.FEED_TOTAL = void 0;
 /** Generado por tools/count-plans.ts: planes válidos de 2 o 3 lugares para un sábado (2027-01-16), sin inventar ninguno. */
 exports.FEED_TOTAL = { all: 18539, free: 1284, date: '2027-01-16' };
+
+},
+"apps/mobile/src/ui/cover.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.coverOf = void 0;
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const photo_1 = require("apps/mobile/src/ui/photo.js");
+/** La parada más fotogénica representa al plan. */
+const coverOf = (p) => {
+    const own = p.id.startsWith('act-') ? p.stops.find((s) => s.locked) : undefined;
+    if (own)
+        return own.placeId;
+    const day = p.start < 17 * 60, rate = (x) => x.quality + (x.tags.includes('foto') ? 0.1 : 0) + ((0, photo_1.hasShot)(x.id) ? 1 : 0) - (day && (0, photo_1.isNight)(x.id) ? 0.8 : 0);
+    return p.stops.map((s) => (0, catalog_1.placeById)(s.placeId)).reduce((a, b) => (rate(b) > rate(a) ? b : a)).id;
+};
+exports.coverOf = coverOf;
 
 },
 "apps/mobile/src/ui/hero.js":(module,exports,require)=>{"use strict";
@@ -23406,6 +23845,272 @@ function Experiences() {
                 Object.keys(experiences_1.THEMES_X).map((k) => react_1.default.createElement(kit_1.Pill, { key: k, title: experiences_1.THEMES_X[k], on: th === k, onPress: () => setTh(k) }))),
             react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, gap: 18 } }, list.map((i) => react_1.default.createElement(ExperienceCard, { key: i.x.id, item: i, wide: true }))),
             react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub, style: { paddingHorizontal: 20 } }, "Selecci\u00F3n propia de Qu\u00E9 plan?, sin patrocinio. El costo suma entradas y consumos de referencia; los traslados se agregan al abrir el plan."))));
+}
+
+},
+"apps/mobile/src/core/weekend.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.sky = exports.isWet = exports.weather = void 0;
+exports.weekendDays = weekendDays;
+exports.weekend = weekend;
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const feed_1 = require("apps/mobile/src/core/feed.js");
+const engine_1 = require("apps/mobile/src/core/engine.js");
+const events_1 = require("apps/mobile/src/core/events.js");
+const format_1 = require("apps/mobile/src/core/format.js");
+const net_1 = require("apps/mobile/src/core/net.js");
+let cache = null;
+/** Pronóstico de MET Norway. null si no hay conexión: el plan sale igual, solo sin clima. */
+const weather = () => (cache ??= (0, net_1.call)('clima').then((x) => { if ((0, net_1.failed)(x)) {
+    cache = null;
+    return null;
+} return x.days; }));
+exports.weather = weather;
+/** Lluvia que ya moja un plan al aire libre. */
+const isWet = (d) => !!d && d.rain >= 2;
+exports.isWet = isWet;
+const sky = (d) => `${d.max}°, ${d.rain >= 8 ? 'lluvia fuerte' : d.rain >= 2 ? 'con lluvia' : d.rain > 0.2 ? 'quizá llovizna' : 'sin lluvia'}`;
+exports.sky = sky;
+/** Viernes, sábado y domingo que siguen. En sábado o domingo, los que quedan de este fin. */
+function weekendDays(now = new Date()) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate()), w = d.getDay(), out = [];
+    if (w === 0)
+        return [(0, format_1.isoDate)(d)];
+    if (w !== 6)
+        d.setDate(d.getDate() + ((5 - w + 7) % 7));
+    for (let i = d.getDay(); i <= 7; i++) {
+        out.push((0, format_1.isoDate)(d));
+        d.setDate(d.getDate() + 1);
+    }
+    return out;
+}
+/** Tres planes distintos: el tuyo, uno sin gastar y una noche con función o sorpresa. Cambian según clima, gustos y presupuesto. */
+function weekend(r, taste, w, now = new Date()) {
+    const days = weekendDays(now), today = (0, format_1.isoDate)(now), m = now.getHours() * 60 + now.getMinutes(), out = [], used = new Set();
+    const from = (date, want) => (date === today ? Math.max(want, Math.ceil((m + 30) / 15) * 15) : want), on = (d) => days.find((x) => new Date(`${x}T12:00:00`).getDay() === d);
+    const seed = Number((days[0] ?? today).replace(/-/g, ''));
+    const add = (why, p) => { if (!p || p.stops.filter((s) => used.has(s.placeId)).length > 1 || p.issues.length)
+        return; p.stops.forEach((s) => used.add(s.placeId)); const day = w?.[p.request.date]; out.push({ why, plan: { ...p, title: p.stops.some((s) => s.placeId.startsWith('ev:')) ? p.title : (0, feed_1.titleOf)(p.stops.map((s) => (0, catalog_1.placeById)(s.placeId).cat)), id: `finde-${out.length}-${p.request.date}-${p.stops.map((s) => s.placeId).join('.').slice(0, 80)}` }, ...(day ? { day } : {}) }); };
+    const base = (date, start, x = {}) => { const q = { ...r, when: 'finde', date, start: from(date, start), minutes: 300, rain: (0, exports.isWet)(w?.[date]), ...x }; delete q.finishWith; delete q.finishBar; return q; };
+    const sat = on(6), sun = on(0), fri = on(5), first = sat ?? sun ?? fri ?? today;
+    const fresh = (ps) => [...ps].sort((a, b) => Number(b.stops.length > 1) - Number(a.stops.length > 1) || a.stops.filter((s) => used.has(s.placeId)).length - b.stops.filter((s) => used.has(s.placeId)).length || b.stops.length - a.stops.length)[0];
+    add('Hecho a tu gusto', (0, engine_1.makePlans)(base(first, 12 * 60)).plans[0]);
+    // Función del fin: primero tus artistas, luego tu música, luego lo que haya con hora.
+    const show = (0, events_1.upcoming)(taste, now).flatMap((x) => (0, events_1.nextDates)(x.e, now).filter((d) => days.includes(d)).flatMap((d) => (x.e.dates[d] ?? []).filter((t) => t >= 16 * 60 && (d !== today || t > m + 90)).slice(0, 1).map((t) => ({ ...x, d, t })))).filter((x) => x.e.kind !== 'feria' && x.e.kind !== 'expo').sort((a, b) => b.m - a.m || Number(b.e.price === 0) - Number(a.e.price === 0))[0];
+    const night = show ? (0, engine_1.planEvent)(show.e, show.d, show.t, { ...r, rain: (0, exports.isWet)(w?.[show.d]) }) : (0, engine_1.surprise)(base(fri ?? sat ?? first, 18 * 60), seed);
+    const free = base(sun ?? first, sun ? 10 * 60 : 11 * 60, { budget: 0, budgetMode: 'total', transport: 'pie', maxKm: 2, interests: [], style: 'cultural' });
+    add('Sin gastar', fresh((0, engine_1.makePlans)(free).plans));
+    add(show ? (show.m ? 'Por la música que escuchas' : 'Con función incluida') : 'Para la noche', night);
+    return out;
+}
+
+},
+"apps/mobile/src/screens/Weekend.js":(module,exports,require)=>{"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.useWeekend = useWeekend;
+exports.Weekend = Weekend;
+const expo_router_1 = require("expo-router");
+const react_1 = __importStar(require("react"));
+const react_native_1 = require("react-native");
+const react_native_safe_area_context_1 = require("react-native-safe-area-context");
+const format_1 = require("apps/mobile/src/core/format.js");
+const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const net_1 = require("apps/mobile/src/core/net.js");
+const weekend_1 = require("apps/mobile/src/core/weekend.js");
+const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const store_1 = require("apps/mobile/src/state/store.js");
+const deco_1 = require("apps/mobile/src/ui/deco.js");
+const kit_1 = require("apps/mobile/src/ui/kit.js");
+const Catalog_1 = require("apps/mobile/src/screens/Catalog.js");
+function useWeekend() {
+    const { request: r, taste } = (0, store_1.useStore)(), [w, setW] = (0, react_1.useState)(null);
+    (0, react_1.useEffect)(() => { let on = true; void (0, weekend_1.weather)().then((x) => { if (on)
+        setW(x); }); return () => { on = false; }; }, []);
+    return { w, picks: (0, react_1.useMemo)(() => (0, weekend_1.weekend)(r, taste, w), [r, taste, w]), days: (0, weekend_1.weekendDays)() };
+}
+/** Edición semanal: tres planes para este fin según zona, gustos, presupuesto y clima. */
+function Weekend() {
+    const { t, putPlan } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)(), { w, picks, days } = useWeekend();
+    (0, react_1.useEffect)(() => (0, net_1.track)('fin_de_semana'), []);
+    return (react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg } },
+        react_1.default.createElement(kit_1.Header, { title: "Tu fin de semana", onBack: () => router.back() }),
+        react_1.default.createElement(react_native_1.ScrollView, { style: { flex: 1 }, contentContainerStyle: { paddingHorizontal: 20, paddingBottom: 32 + inset.bottom, gap: 20 } },
+            react_1.default.createElement(react_native_1.View, { style: { gap: 4 } },
+                react_1.default.createElement(deco_1.Title, null, "Tres planes para este fin"),
+                react_1.default.createElement(kit_1.T, { color: t.sub }, "Salen de tu zona, tus gustos, tu presupuesto y el clima. Cambian cada semana.")),
+            w && days.some((d) => w[d]) ? react_1.default.createElement(react_native_1.View, { style: { gap: 6 } },
+                react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 8 } }, days.filter((d) => w[d]).map((d) => react_1.default.createElement(react_native_1.View, { key: d, style: [(0, kit_1.card)(t), { flex: 1, paddingVertical: 12, paddingHorizontal: 10, borderRadius: tokens_1.RADIUS.m, gap: 3 }] },
+                    react_1.default.createElement(kit_1.T, { kind: "label", lines: 1, style: { fontFamily: tokens_1.FONT.strong, fontSize: 14 } }, (0, format_1.capital)((0, format_1.longDate)(d)).split(' ')[0].replace(',', '')),
+                    react_1.default.createElement(kit_1.T, { kind: "small", color: (0, weekend_1.isWet)(w[d]) ? t.primary : t.sub }, (0, weekend_1.sky)(w[d]))))),
+                react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub, style: { fontSize: 12 } }, "Pron\u00F3stico: MET Norway, CC BY 4.0")) : null,
+            picks.map((x) => react_1.default.createElement(react_native_1.View, { key: x.plan.id, style: { gap: 8 } },
+                react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
+                    react_1.default.createElement(kit_1.Icon, { name: "spark", color: t.route, size: 20 }),
+                    react_1.default.createElement(kit_1.T, { kind: "head", heading: true, style: { flex: 1 } }, x.why)),
+                react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.sub }, `${(0, format_1.capital)((0, format_1.longDate)(x.plan.request.date))}${x.day ? `. ${(0, i18n_1.tr)((0, weekend_1.sky)(x.day))}${(0, weekend_1.isWet)(x.day) ? `: ${(0, i18n_1.tr)('va bajo techo')}` : ''}` : ''}`),
+                react_1.default.createElement(Catalog_1.PlanRow, { plan: x.plan, onPress: () => { putPlan(x.plan); router.push(`/plan/${x.plan.id}`); } }))),
+            picks.length ? null : react_1.default.createElement(kit_1.T, { color: t.sub }, "Con tu presupuesto y tu hora no sale nada para este fin. Cambia las condiciones y vuelve."),
+            react_1.default.createElement(react_native_1.View, { style: [(0, kit_1.card)(t), { padding: 18, gap: 10 }] },
+                react_1.default.createElement(kit_1.T, { kind: "head" }, "Recu\u00E9rdamelo cada jueves"),
+                react_1.default.createElement(kit_1.T, { color: t.sub }, "Se agrega a tu calendario y te avisa los jueves a las 6 de la tarde. Lo quitas cuando quieras."),
+                react_1.default.createElement(kit_1.Btn, { title: "Calendario del iPhone", icon: "calendar", onPress: () => { (0, net_1.track)('recordatorio', { tipo: 'iphone' }); (0, kit_1.open)(`${net_1.SITE}/jueves.ics`); } }),
+                react_1.default.createElement(kit_1.Btn, { title: "Google Calendar", icon: "calendar", tone: "quiet", onPress: () => { (0, net_1.track)('recordatorio', { tipo: 'google' }); (0, kit_1.open)(reminderUrl()); } })))));
+}
+const reminderUrl = (now = new Date()) => {
+    const d = new Date(now);
+    d.setDate(d.getDate() + ((4 - d.getDay() + 7) % 7));
+    const z = (n) => String(n).padStart(2, '0'), s = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}`, q = encodeURIComponent;
+    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${q((0, i18n_1.tr)('Qué plan? Tu fin de semana'))}&dates=${s}T180000/${s}T181500&ctz=America/Mexico_City&recur=${q('RRULE:FREQ=WEEKLY;BYDAY=TH')}&details=${q(`${net_1.SITE}/#/finde`)}`;
+};
+
+},
+"apps/mobile/src/screens/Catalog.js":(module,exports,require)=>{"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.PlanRow = PlanRow;
+exports.Catalog = Catalog;
+const expo_router_1 = require("expo-router");
+const react_1 = __importStar(require("react"));
+const react_native_1 = require("react-native");
+const react_native_safe_area_context_1 = require("react-native-safe-area-context");
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const engine_1 = require("apps/mobile/src/core/engine.js");
+const feed_1 = require("apps/mobile/src/core/feed.js");
+const feedTotal_1 = require("apps/mobile/src/core/feedTotal.js");
+const format_1 = require("apps/mobile/src/core/format.js");
+const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const store_1 = require("apps/mobile/src/state/store.js");
+const deco_1 = require("apps/mobile/src/ui/deco.js");
+const kit_1 = require("apps/mobile/src/ui/kit.js");
+const photo_1 = require("apps/mobile/src/ui/photo.js");
+/** Plan en tarjeta compacta: fotos, paradas, costo y guardar sin abrirlo. */
+function PlanRow({ plan, onPress }) {
+    const { t, isSaved, toggleSaved } = (0, store_1.useStore)(), on = isSaved(plan.id), each = Math.round(plan.total / plan.request.people);
+    return (react_1.default.createElement(react_native_1.View, { style: [(0, kit_1.card)(t), { overflow: 'hidden' }] },
+        react_1.default.createElement(kit_1.Tap, { onPress: onPress, label: `${(0, i18n_1.tr)(plan.title)}. ${plan.stops.map((s) => (0, catalog_1.placeById)(s.placeId).name).join(', ')}` },
+            react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 3, height: 128 } }, plan.stops.map((s) => react_1.default.createElement(react_native_1.View, { key: s.placeId, style: { flex: 1, overflow: 'hidden', backgroundColor: '#11142D' } },
+                react_1.default.createElement(photo_1.Pic, { id: s.placeId }),
+                react_1.default.createElement(photo_1.Illus, { id: s.placeId, short: true, style: { left: 5, top: 5 } })))),
+            react_1.default.createElement(react_native_1.View, { style: { padding: 16, paddingRight: 62, gap: 6 } },
+                react_1.default.createElement(kit_1.T, { kind: "head" }, plan.title),
+                plan.stops.map((s) => react_1.default.createElement(react_native_1.View, { key: s.placeId, style: { flexDirection: 'row', gap: 8 } },
+                    react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.primary, style: { width: 76, fontFamily: tokens_1.FONT.strong } }, (0, format_1.clock)(s.start)),
+                    react_1.default.createElement(kit_1.T, { kind: "small", raw: true, style: { flex: 1 }, lines: 1 }, (0, catalog_1.placeById)(s.placeId).name))),
+                react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.sub }, `${(0, i18n_1.tr)(catalog_1.ZONES[plan.request.zone].name)}, ${(0, format_1.span)(plan.end - plan.start)}, ${plan.activityCost ? `${(0, format_1.money)(each)} ${(0, i18n_1.tr)('por persona')}` : plan.travelCost ? `${(0, i18n_1.tr)('entradas gratis')}, ${(0, i18n_1.tr)('traslado')} ${(0, format_1.money)(each)}` : (0, i18n_1.tr)('Gratis')}`))),
+        react_1.default.createElement(kit_1.Tap, { onPress: () => toggleSaved(plan), selected: on, label: on ? 'Quitar de mis planes' : 'Guardar plan', style: { position: 'absolute', right: 12, top: 140, width: 46, height: 46, borderRadius: 23, backgroundColor: on ? t.route : t.bg, alignItems: 'center', justifyContent: 'center' } },
+            react_1.default.createElement(kit_1.Icon, { name: "save", color: on ? '#FFFFFF' : t.ink, fill: on ? '#FFFFFF' : 'none', size: 22 }))));
+}
+const WITH = [['ninos', 'Con niñas y niños'], ['mascotas', 'Con mascota'], ['pareja', 'En pareja'], ['amigos', 'Con amigos'], ['solo', 'Por mi cuenta']];
+let kept = null;
+/** Todas las combinaciones posibles, página por página. */
+function Catalog() {
+    const { t, request: r, putPlan } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)(), ask = (0, expo_router_1.useLocalSearchParams)();
+    const k0 = (0, react_1.useRef)(ask.precio ? null : kept).current, first = (0, react_1.useRef)(true);
+    const [when, setWhen] = (0, react_1.useState)(k0?.when ?? 'finde'), [price, setPrice] = (0, react_1.useState)(ask.precio && ask.precio in feed_1.PRICES ? ask.precio : k0?.price ?? null), [moment, setMoment] = (0, react_1.useState)(k0?.moment ?? null), [zone, setZone] = (0, react_1.useState)(k0?.zone ?? null), [who, setWho] = (0, react_1.useState)(k0?.who ?? null);
+    const [list, setList] = (0, react_1.useState)(k0?.list ?? []), [end, setEnd] = (0, react_1.useState)(k0?.end ?? false), seen = (0, react_1.useRef)(k0?.seen ?? new Set()), page = (0, react_1.useRef)(k0?.page ?? 0), seed = (0, react_1.useRef)(k0?.seed ?? Date.now() % 1e9), date = (0, engine_1.dateFor)(when);
+    const load = (fresh) => {
+        if (fresh) {
+            seen.current = new Set();
+            page.current = 0;
+        }
+        const f = { date, moment, price, zone, company: who }, got = (0, feed_1.feed)(f, r, 10, seen.current, seed.current + page.current++ * 7919);
+        setList((l) => (fresh ? got : [...l, ...got]));
+        setEnd(got.length < 4);
+    };
+    (0, react_1.useEffect)(() => { const back = first.current && !!k0?.list.length && k0.list[0].request.date === date; first.current = false; if (!back)
+        load(true); }, [when, price, moment, zone, who]);
+    (0, react_1.useEffect)(() => { kept = { when, price, moment, zone, who, list, end, seen: seen.current, page: page.current, seed: seed.current }; });
+    const line = (kids) => react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { paddingHorizontal: 20, gap: 8 } }, kids);
+    return (react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg } },
+        react_1.default.createElement(kit_1.Header, { title: "Cat\u00E1logo de planes", onBack: () => router.back() }),
+        react_1.default.createElement(react_native_1.ScrollView, { style: { flex: 1 }, contentContainerStyle: { paddingBottom: 32 + inset.bottom, gap: 12 } },
+            react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, gap: 4 } },
+                react_1.default.createElement(deco_1.Title, null, `${(0, format_1.thousands)(feedTotal_1.FEED_TOTAL.all)} planes posibles`),
+                react_1.default.createElement(kit_1.T, { color: t.sub }, `Para un solo sábado, con lugares reales que quedan cerca y abren a esa hora. ${(0, format_1.thousands)(feedTotal_1.FEED_TOTAL.free)} tienen entradas gratis.`)),
+            line(react_1.default.createElement(react_1.default.Fragment, null, [['hoy', 'Hoy'], ['manana', 'Mañana'], ['finde', 'Sábado']].map(([w, l]) => react_1.default.createElement(kit_1.Pill, { key: w, title: l, on: when === w, onPress: () => setWhen(w) })))),
+            line(react_1.default.createElement(react_1.default.Fragment, null,
+                react_1.default.createElement(kit_1.Pill, { title: "Cualquier precio", on: !price, onPress: () => setPrice(null) }),
+                ['gratis', '200', '500', 'mas'].map((k) => react_1.default.createElement(kit_1.Pill, { key: k, title: feed_1.PRICES[k], on: price === k, onPress: () => setPrice(k) })))),
+            line(react_1.default.createElement(react_1.default.Fragment, null,
+                react_1.default.createElement(kit_1.Pill, { title: "Todo el d\u00EDa", on: !moment, onPress: () => setMoment(null) }),
+                Object.keys(feed_1.MOMENTS).map((k) => react_1.default.createElement(kit_1.Pill, { key: k, title: k === 'manana' ? 'Por la mañana' : feed_1.MOMENTS[k].label, on: moment === k, onPress: () => setMoment(k) })),
+                WITH.map(([k, l]) => react_1.default.createElement(kit_1.Pill, { key: k, role: "checkbox", title: l, on: who === k, onPress: () => setWho(who === k ? null : k) })))),
+            line(react_1.default.createElement(react_1.default.Fragment, null,
+                react_1.default.createElement(kit_1.Pill, { title: "Toda la ciudad", on: !zone, onPress: () => setZone(null) }),
+                Object.keys(catalog_1.ZONES).map((z) => react_1.default.createElement(kit_1.Pill, { key: z, title: catalog_1.ZONES[z].name, on: zone === z, onPress: () => setZone(z) })))),
+            react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, paddingTop: 6, gap: 16 } },
+                react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, (0, format_1.capital)((0, format_1.longDate)(date))),
+                list.map((p) => react_1.default.createElement(PlanRow, { key: p.id, plan: p, onPress: () => { putPlan(p); router.push(`/plan/${p.id}`); } })),
+                list.length ? null : react_1.default.createElement(react_native_1.View, { style: { gap: 4, paddingVertical: 16 } },
+                    react_1.default.createElement(kit_1.T, { kind: "head" }, "Nada con esos filtros"),
+                    react_1.default.createElement(kit_1.T, { color: t.sub }, "Quita uno o cambia de d\u00EDa: hay lugares que cierran ciertos d\u00EDas.")),
+                list.length && !end ? react_1.default.createElement(kit_1.Btn, { title: "Ver m\u00E1s planes", icon: "plus", onPress: () => load(false) }) : list.length ? react_1.default.createElement(kit_1.T, { center: true, kind: "small", color: t.sub }, "Ya viste casi todo lo que cumple esos filtros.") : null))));
 }
 
 },
@@ -24035,8 +24740,9 @@ function Bento({ onPick }) {
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function Explore() {
     const { t, favs } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)();
+    const ask = (0, expo_router_1.useLocalSearchParams)().ver;
     const [q, setQ] = (0, react_1.useState)(''), [cat, setCat] = (0, react_1.useState)(null), [only, setOnly] = (0, react_1.useState)(null);
-    const [zone, setZone] = (0, react_1.useState)(null), [map, setMap] = (0, react_1.useState)(false), [id, setId] = (0, react_1.useState)(null), [more, setMore] = (0, react_1.useState)(24);
+    const [zone, setZone] = (0, react_1.useState)(null), [map, setMap] = (0, react_1.useState)(false), [id, setId] = (0, react_1.useState)(ask && (0, catalog_1.hasPlace)(ask) ? ask : null), [more, setMore] = (0, react_1.useState)(24);
     const list = catalog_1.PLACES.filter((p) => (!zone || p.zone === zone) && (!cat || (0, engine_1.hasCat)(p, cat)) && (only !== 'gratis' || p.price === 0) && (only !== 'abierto' || (0, status_1.statusNow)(p).open) && (only !== 'favoritos' || favs.includes(p.id)) && norm(`${p.name} ${p.blurb} ${(0, i18n_1.tr)(p.blurb)} ${catalog_1.CATEGORIES[p.cat]} ${(0, i18n_1.tr)(catalog_1.CATEGORIES[p.cat])} ${p.address}`).includes(norm(q.trim())));
     const bare = !q.trim() && !cat && !only && !zone && !map;
     const pick = (k) => setOnly(only === k ? null : k);
@@ -24230,10 +24936,12 @@ const notice_1 = require("apps/mobile/src/state/notice.js");
 const store_1 = require("apps/mobile/src/state/store.js");
 const kit_1 = require("apps/mobile/src/ui/kit.js");
 const photo_1 = require("apps/mobile/src/ui/photo.js");
+const Invite_1 = require("apps/mobile/src/ui/Invite.js");
+const story_1 = require("apps/mobile/src/ui/story.js");
 const GetThere_1 = require("apps/mobile/src/ui/GetThere.js");
 const PlanMap_1 = require("apps/mobile/src/ui/PlanMap.js");
 const places_1 = require("apps/mobile/src/ui/places.js");
-const Home_1 = require("apps/mobile/src/screens/Home.js");
+const cover_1 = require("apps/mobile/src/ui/cover.js");
 const Results_1 = require("apps/mobile/src/screens/Results.js");
 const shareText = (p) => [`${(0, i18n_1.tr)(p.title)} (${(0, format_1.longDate)(p.request.date)})`, ...p.stops.map((s, i) => `${i + 1}. ${(0, format_1.clock)(s.start)} ${(0, catalog_1.placeById)(s.placeId).name}`),
     `Total estimado: ${(0, format_1.money)(p.total)} para ${p.request.people}.`, `Ruta en Google Maps: ${(0, links_1.routeUrl)(p)}`, 'Armado con Qué plan?'].map(i18n_1.tr).join('\n');
@@ -24243,7 +24951,7 @@ function PlanDetail() {
     const { t, findPlan, putPlan, isSaved, toggleSaved, here } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)(), win = (0, react_native_1.useWindowDimensions)();
     const plan = findPlan(id);
     const [edit, setEdit] = (0, react_1.useState)(null);
-    const [pick, setPick] = (0, react_1.useState)(cambiar === '1'), [place, setPlace] = (0, react_1.useState)(null), [note, setNote] = (0, react_1.useState)('');
+    const [pick, setPick] = (0, react_1.useState)(cambiar === '1'), [place, setPlace] = (0, react_1.useState)(null), [note, setNote] = (0, react_1.useState)(''), [invite, setInvite] = (0, react_1.useState)(false), [story, setStory] = (0, react_1.useState)(false);
     if (!plan)
         return (react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg } },
             react_1.default.createElement(kit_1.Header, { title: "Plan", onBack: () => router.navigate('/inicio') }),
@@ -24267,14 +24975,14 @@ function PlanDetail() {
         react_1.default.createElement(react_native_1.ScrollView, { style: { flex: 1 }, contentContainerStyle: { paddingBottom: 24 } },
             react_1.default.createElement(react_native_1.View, { style: { minHeight: Math.min(440, win.height * 0.52), backgroundColor: '#0B0D1C', justifyContent: 'space-between' } },
                 react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } },
-                    react_1.default.createElement(photo_1.Pic, { id: (0, Home_1.coverOf)(plan) })),
+                    react_1.default.createElement(photo_1.Pic, { id: (0, cover_1.coverOf)(plan) })),
                 react_1.default.createElement(photo_1.Shade, { top: true, to: 0.92 }),
                 react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: inset.top + 8, paddingHorizontal: 16 } },
                     react_1.default.createElement(Round, { icon: "back", label: "Volver", onPress: () => router.back() }),
                     react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 10 } },
-                        react_1.default.createElement(Round, { icon: "share", label: "Compartir plan", onPress: () => void share() }),
+                        react_1.default.createElement(Round, { icon: "share", label: "Compartir plan", onPress: () => setInvite(true) }),
                         react_1.default.createElement(Round, { icon: "menu", label: "Abrir men\u00FA", onPress: notice_1.openMenu }))),
-                react_1.default.createElement(photo_1.Illus, { id: (0, Home_1.coverOf)(plan), style: { right: 16, top: inset.top + 64 } }),
+                react_1.default.createElement(photo_1.Illus, { id: (0, cover_1.coverOf)(plan), style: { right: 16, top: inset.top + 64 } }),
                 react_1.default.createElement(react_native_1.View, { style: { padding: 20, paddingBottom: 44, gap: 4 } },
                     react_1.default.createElement(deco_1.Drop, { i: 1, spin: -20 },
                         react_1.default.createElement(deco_1.Stamp, { text: (0, i18n_1.tr)(plan.id.startsWith('exp-') ? 'Experiencia lista' : Results_1.VARIANT[plan.variant]), rot: -4 })),
@@ -24337,6 +25045,9 @@ function PlanDetail() {
                     react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, plan.total > cap ? `Te pasas ${(0, format_1.money)(plan.total - cap)} de ${(0, format_1.money)(cap)}.` : cap === plan.total ? 'Usas justo tu presupuesto.' : `Te sobran ${(0, format_1.money)(cap - plan.total)} de ${(0, format_1.money)(cap)}.`))) : null),
             react_1.default.createElement(react_native_1.View, { style: { padding: 20, paddingBottom: 8, gap: 12 } },
                 react_1.default.createElement(kit_1.T, { kind: "head", heading: true }, "\u00BFQui\u00E9n m\u00E1s va?"),
+                react_1.default.createElement(kit_1.Btn, { title: "Que voten tus amigos", icon: "vote", tone: "sun", onPress: () => setInvite(true) }),
+                (0, story_1.canStory)() ? react_1.default.createElement(kit_1.Btn, { title: "Imagen para historias", icon: "spark", onPress: () => setStory(true) }) : null,
+                react_1.default.createElement(kit_1.Btn, { title: "Compartir como texto", tone: "quiet", onPress: () => void share() }),
                 react_1.default.createElement(kit_1.Btn, { title: "Mandar por WhatsApp", icon: "share", tone: "quiet", onPress: () => (0, kit_1.open)((0, links_1.whatsappUrl)((0, exports.shareText)(plan))) }),
                 react_1.default.createElement(kit_1.Btn, { title: "Poner en Google Calendar", icon: "calendar", tone: "quiet", onPress: () => (0, kit_1.open)((0, tools_1.calendarUrl)(plan, `Qué plan? ${(0, i18n_1.tr)(plan.title)}`, (0, exports.shareText)(plan))) }),
                 react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 10 } }, [['cuenta', 'Dividir la cuenta', 'bill'], ['lista', 'Antes de salir', 'list']].map(([k, l, i]) => react_1.default.createElement(kit_1.Tap, { key: k, onPress: () => router.push(`/herramienta/${k}`), label: l, style: [(0, kit_1.card)(t), { flex: 1, borderRadius: tokens_1.RADIUS.m, padding: 14, gap: 8 }] },
@@ -24346,6 +25057,8 @@ function PlanDetail() {
         react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 10, padding: 12, paddingHorizontal: 20, paddingBottom: 18 + inset.bottom, borderTopWidth: 1, borderColor: t.line, backgroundColor: t.card } },
             react_1.default.createElement(kit_1.Btn, { title: saved ? 'Guardado' : 'Guardar plan', icon: saved ? 'check' : 'heart', tone: saved ? 'quiet' : 'primary', style: { flex: 1, paddingHorizontal: 8 }, onPress: () => { toggleSaved(plan); } }),
             react_1.default.createElement(kit_1.Btn, { title: "Ir", icon: "route", tone: "sun", style: { paddingHorizontal: 18 }, onPress: () => (0, kit_1.open)((0, links_1.routeUrl)(plan)) })),
+        react_1.default.createElement(Invite_1.Invite, { plan: plan, open: invite, onClose: () => setInvite(false) }),
+        react_1.default.createElement(Invite_1.Story, { plan: plan, open: story, onClose: () => setStory(false) }),
         react_1.default.createElement(kit_1.Sheet, { open: pick, onClose: () => setPick(false), title: "\u00BFQu\u00E9 parada cambiamos?" }, plan.stops.map((s, i) => react_1.default.createElement(kit_1.Btn, { key: s.placeId, tone: "quiet", title: `${i + 1}. ${(0, catalog_1.placeById)(s.placeId).name}`, onPress: () => { setPick(false); setEdit({ i, mode: 'cambiar' }); } }))),
         react_1.default.createElement(kit_1.Sheet, { open: !!edit, onClose: () => setEdit(null), title: edit?.mode === 'agregar' ? 'Agregar al final' : 'Cambiar por' },
             react_1.default.createElement(kit_1.T, { color: t.sub }, edit?.mode === 'agregar' ? 'Recalculamos horarios, traslados y total.' : 'El resto del plan se queda igual.'),
@@ -24374,6 +25087,361 @@ function Line({ a, b, strong }) {
     return react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 } },
         react_1.default.createElement(kit_1.T, { kind: strong ? 'label' : 'body', style: { flex: 1 } }, a),
         react_1.default.createElement(kit_1.T, { kind: strong ? 'head' : 'label' }, b));
+}
+
+},
+"apps/mobile/src/ui/Invite.js":(module,exports,require)=>{"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.inviteText = void 0;
+exports.Invite = Invite;
+exports.Story = Story;
+const expo_router_1 = require("expo-router");
+const react_1 = __importStar(require("react"));
+const react_native_1 = require("react-native");
+const group_1 = require("apps/mobile/src/core/group.js");
+const format_1 = require("apps/mobile/src/core/format.js");
+const links_1 = require("apps/mobile/src/core/links.js");
+const net_1 = require("apps/mobile/src/core/net.js");
+const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const store_1 = require("apps/mobile/src/state/store.js");
+const notice_1 = require("apps/mobile/src/state/notice.js");
+const kit_1 = require("apps/mobile/src/ui/kit.js");
+const story_1 = require("apps/mobile/src/ui/story.js");
+const copy_1 = require("apps/mobile/src/ui/copy.js");
+const hero_1 = require("apps/mobile/src/ui/hero.js");
+const inviteText = (title, date, id) => `${(0, i18n_1.tr)('¿Te late?')} ${(0, i18n_1.tr)(title)}, ${(0, format_1.longDate)(date)}. ${(0, i18n_1.tr)('Vota y dime si vas')}: ${(0, group_1.groupLink)(id)}`;
+exports.inviteText = inviteText;
+/** Nombre, enlace y WhatsApp. La votación queda guardada en «Mis planes». */
+function Invite({ plan, open, onClose }) {
+    const { t, name, setName, secret, addGroup } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), [busy, setBusy] = (0, react_1.useState)(false), [err, setErr] = (0, react_1.useState)(''), [id, setId] = (0, react_1.useState)(null);
+    (0, react_1.useEffect)(() => { setId(null); setErr(''); }, [plan, open]);
+    const make = async () => {
+        setBusy(true);
+        setErr('');
+        const r = await (0, group_1.createGroup)(plan, name.trim(), secret);
+        setBusy(false);
+        if ((0, net_1.failed)(r)) {
+            setErr(r.error);
+            return;
+        }
+        (0, net_1.track)('grupo_creado', { paradas: plan.stops.length });
+        setId(r.id);
+        addGroup({ id: r.id, title: plan.title, date: plan.request.date, mine: true });
+    };
+    return (react_1.default.createElement(kit_1.Sheet, { open: open, onClose: onClose, title: id ? 'Tu enlace está listo' : 'Que voten tus amigos' }, id ? react_1.default.createElement(react_1.default.Fragment, null,
+        react_1.default.createElement(kit_1.T, { color: t.sub }, "Quien lo abra vota y dice si va. No necesita descargar nada ni crear una cuenta."),
+        react_1.default.createElement(react_native_1.View, { style: { borderRadius: tokens_1.RADIUS.m, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, padding: 16 } },
+            react_1.default.createElement(kit_1.T, { kind: "label", raw: true }, (0, group_1.groupLink)(id).replace('https://', ''))),
+        react_1.default.createElement(kit_1.Btn, { title: "Mandar por WhatsApp", icon: "share", onPress: () => { (0, net_1.track)('grupo_whatsapp'); (0, kit_1.open)((0, links_1.whatsappUrl)((0, exports.inviteText)(plan.title, plan.request.date, id))); } }),
+        react_1.default.createElement(kit_1.Btn, { title: "Copiar enlace", tone: "quiet", onPress: () => void (0, copy_1.copyText)((0, group_1.groupLink)(id)).then((ok) => (0, notice_1.notify)({ text: ok ? 'Enlace copiado' : 'No se pudo copiar. Mantén presionado el enlace.' })) }),
+        react_1.default.createElement(kit_1.Btn, { title: "Ver la votaci\u00F3n", tone: "sun", after: "arrow", onPress: () => { onClose(); router.push(`/grupo/${id}`); } })) : react_1.default.createElement(react_1.default.Fragment, null,
+        react_1.default.createElement(kit_1.T, { color: t.sub }, "Cada quien elige entre tu parada y otras opciones cercanas, o propone la suya. El plan se queda con lo m\u00E1s votado."),
+        react_1.default.createElement(react_native_1.TextInput, { value: name, onChangeText: setName, maxLength: 24, accessibilityLabel: (0, i18n_1.tr)('Tu nombre'), placeholder: (0, i18n_1.tr)('Tu nombre'), placeholderTextColor: t.sub, style: { height: 54, borderRadius: tokens_1.RADIUS.m, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, paddingHorizontal: 16, fontFamily: tokens_1.FONT.body, fontSize: 17, color: t.ink } }),
+        err ? react_1.default.createElement(kit_1.T, { color: t.warnInk, style: { backgroundColor: t.warnBg, padding: 12, borderRadius: tokens_1.RADIUS.m } }, err) : null,
+        react_1.default.createElement(kit_1.Btn, { title: busy ? 'Creando tu enlace' : 'Crear enlace', disabled: busy || !name.trim(), onPress: () => void make() }),
+        react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Quien tenga el enlace ve los nombres y votos. Se borra solo a los 90 d\u00EDas."))));
+}
+/** Vista previa de la imagen para historias. */
+function Story({ plan, open, onClose }) {
+    const { t } = (0, store_1.useStore)(), [img, setImg] = (0, react_1.useState)(null), [url, setUrl] = (0, react_1.useState)(''), [err, setErr] = (0, react_1.useState)(false), last = (0, react_1.useRef)('');
+    (0, react_1.useEffect)(() => {
+        if (!open || !(0, story_1.canStory)())
+            return;
+        let on = true;
+        setErr(false);
+        setImg(null);
+        setUrl('');
+        void (0, story_1.drawStory)(plan, (0, i18n_1.tr)(plan.id.startsWith('act-') ? plan.title : (0, hero_1.outing)(plan))).then((b) => { if (!on)
+            return; if (!b) {
+            setErr(true);
+            return;
+        } if (last.current)
+            URL.revokeObjectURL(last.current); last.current = URL.createObjectURL(b); setUrl(last.current); setImg(b); }).catch(() => { if (on)
+            setErr(true); });
+        return () => { on = false; };
+    }, [open, plan]);
+    return (react_1.default.createElement(kit_1.Sheet, { open: open, onClose: onClose, title: "Para tus historias" },
+        react_1.default.createElement(react_native_1.View, { style: { alignItems: 'center' } }, url ? react_1.default.createElement(react_native_1.Image, { source: { uri: url }, accessibilityLabel: (0, i18n_1.tr)('Imagen de tu plan'), resizeMode: "contain", style: { width: 216, height: 384, borderRadius: tokens_1.RADIUS.m } }) : react_1.default.createElement(react_native_1.View, { style: { width: 216, height: 384, borderRadius: tokens_1.RADIUS.m, backgroundColor: '#11142D', alignItems: 'center', justifyContent: 'center', padding: 20 } },
+            react_1.default.createElement(kit_1.T, { center: true, color: "#FFFFFF" }, err ? 'No se pudo crear la imagen en este navegador.' : 'Dibujando tu plan'))),
+        react_1.default.createElement(kit_1.Btn, { title: "Compartir imagen", icon: "share", disabled: !img, onPress: () => { if (!img)
+                return; (0, net_1.track)('historia'); void (0, story_1.shareImage)(img, `${(0, i18n_1.tr)(plan.title)} · queplan-app.vercel.app`).then((r) => { if (r === 'descargada')
+                (0, notice_1.notify)({ text: 'Imagen guardada en tus descargas' }); }); } }),
+        react_1.default.createElement(kit_1.Btn, { title: "Guardar imagen", tone: "quiet", disabled: !img, onPress: () => { if (img)
+                (0, story_1.saveImage)(img); } }),
+        react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Medida vertical para Instagram, TikTok y estados de WhatsApp. Lleva el cr\u00E9dito de las fotos.")));
+}
+
+},
+"apps/mobile/src/core/group.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.closeGroup = exports.sendVote = exports.readGroup = exports.createGroup = exports.groupLink = exports.known = void 0;
+exports.compact = compact;
+exports.tally = tally;
+exports.winners = winners;
+exports.groupPlan = groupPlan;
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const engine_1 = require("apps/mobile/src/core/engine.js");
+const net_1 = require("apps/mobile/src/core/net.js");
+/** Lo que se manda: paradas, dos opciones por parada y las condiciones. Ni ubicación ni datos de la persona. */
+function compact(p) {
+    const r = p.request, used = new Set(p.stops.map((s) => s.placeId));
+    const stops = p.stops.map((s, i) => {
+        const fixed = s.placeId.startsWith('ev:'), cat = (0, catalog_1.placeById)(s.placeId).cat;
+        const alts = fixed ? [] : (0, engine_1.alternatives)(p, i).filter((a) => !a.plan.issues.length && !used.has(a.place.id)).sort((a, b) => Number(b.place.cat === cat) - Number(a.place.cat === cat)).slice(0, 2).map((a) => a.place.id);
+        alts.forEach((x) => used.add(x));
+        return { id: s.placeId, alts, ...(fixed ? { fixed } : {}), ...(s.mins ? { mins: s.mins } : {}) };
+    });
+    return { title: p.title, stops, date: r.date, start: r.start, people: r.people, zone: r.zone, transport: r.transport, company: r.company, budget: r.budget, budgetMode: r.budgetMode, ...(r.foreign ? { foreign: true } : {}) };
+}
+const known = (g) => g.plan.stops.every((s) => (0, catalog_1.hasPlace)(s.id));
+exports.known = known;
+/** Votos de cada opción en la parada i. Cuenta a quien va o quizá va; quien no va no decide. */
+function tally(g, i) {
+    const s = g.plan.stops[i], count = new Map([s.id, ...s.alts].map((x) => [x, 0]));
+    for (const v of g.votes)
+        if (v.going !== 'no') {
+            const x = v.picks[i];
+            if (x && (0, catalog_1.hasPlace)(x))
+                count.set(x, (count.get(x) ?? 0) + 1);
+        }
+    return [...count].filter(([id]) => (0, catalog_1.hasPlace)(id)).map(([id, n]) => ({ id, n }));
+}
+/** Lo que va ganando. Empate: gana la propuesta original. Un lugar no puede ganar dos paradas. */
+function winners(g) {
+    if (g.closed)
+        return g.closed;
+    const taken = new Set();
+    return g.plan.stops.map((s, i) => { const best = tally(g, i).filter((x) => !taken.has(x.id)).reduce((a, b) => (b.n > a.n ? b : a), { id: s.id, n: -1 }); taken.add(best.id); return best.id; });
+}
+/** Plan completo con esas paradas, calculado con el mismo motor de horarios y costos. */
+function groupPlan(g, picks = winners(g)) {
+    const q = g.plan, yes = g.votes.filter((v) => v.going === 'si').length, r = { zone: q.zone, company: q.company, people: Math.max(1, g.votes.length > 1 ? yes : q.people), when: 'finde', date: q.date, start: q.start, minutes: 900, budget: q.budget, budgetMode: q.budgetMode, maxKm: 10, transport: q.transport, style: 'libre', interests: [], accessible: false, vegetarian: false, rain: false, ...(q.foreign ? { foreign: true } : {}) };
+    return { ...(0, engine_1.reflow)((0, engine_1.emptyPlan)(r, ''), picks.map((placeId, i) => ({ placeId, locked: false, ...(q.stops[i]?.mins && q.stops[i]?.id === placeId ? { mins: q.stops[i].mins } : {}) }))), id: `grupo-${g.id}`, title: q.title };
+}
+const groupLink = (id) => `${net_1.SITE}/g/${id}`;
+exports.groupLink = groupLink;
+const createGroup = (p, name, secret) => (0, net_1.call)('grupo', { secret, body: { do: 'crear', name, plan: compact(p) } });
+exports.createGroup = createGroup;
+const readGroup = (id, secret) => (0, net_1.call)(`grupo?id=${encodeURIComponent(id)}`, { secret });
+exports.readGroup = readGroup;
+const sendVote = (id, secret, name, going, picks) => (0, net_1.call)('grupo', { secret, body: { do: 'votar', id, name, going, picks } });
+exports.sendVote = sendVote;
+const closeGroup = (id, secret, picks) => (0, net_1.call)('grupo', { secret, body: { do: 'cerrar', id, picks } });
+exports.closeGroup = closeGroup;
+
+},
+"apps/mobile/src/ui/story.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.canStory = void 0;
+exports.drawStory = drawStory;
+exports.shareImage = shareImage;
+exports.saveImage = saveImage;
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const format_1 = require("apps/mobile/src/core/format.js");
+const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const art_1 = require("apps/mobile/src/design/art.js");
+const photos_1 = require("apps/mobile/src/design/photos.js");
+const stickers_1 = require("apps/mobile/src/design/stickers.js");
+const cover_1 = require("apps/mobile/src/ui/cover.js");
+const photo_1 = require("apps/mobile/src/ui/photo.js");
+/** Imagen vertical de 1080 × 1920 para historias, TikTok y estados. Se dibuja en el teléfono: no se sube nada. Solo en la web. */
+const W = 1080, H = 1920, load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+const srcOf = (id) => { const a = (0, photo_1.ambientOf)(id), p = a ? null : (0, photos_1.photo)(id.startsWith('ev:') ? (0, catalog_1.placeById)(id).photo ?? '' : id); return (a ? stickers_1.AMB[a] : p?.img) ?? null; };
+const COLORS = ['#272FDA', '#C90E52', '#005C4B', '#5E2A99', '#A3340B'];
+const canStory = () => typeof document !== 'undefined' && !!document.createElement;
+exports.canStory = canStory;
+function cover(c, i, x, y, w, h) { const k = Math.max(w / i.naturalWidth, h / i.naturalHeight), sw = w / k, sh = h / k; c.drawImage(i, (i.naturalWidth - sw) / 2, (i.naturalHeight - sh) / 2, sw, sh, x, y, w, h); }
+function round(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
+function wrap(c, s, w, max) {
+    const out = [];
+    let line = '';
+    for (const word of s.split(' ')) {
+        const t = line ? `${line} ${word}` : word;
+        if (c.measureText(t).width > w && line) {
+            out.push(line);
+            line = word;
+        }
+        else
+            line = t;
+    }
+    out.push(line);
+    if (out.length > max) {
+        out.length = max;
+        out[max - 1] = `${out[max - 1].replace(/[.,:]$/, '')}…`;
+    }
+    return out;
+}
+const fit = (c, s, w) => { if (c.measureText(s).width <= w)
+    return s; let t = s; while (t && c.measureText(`${t}…`).width > w)
+    t = t.slice(0, -1); return `${t.trim()}…`; };
+async function drawStory(p, head) {
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    const c = cv.getContext('2d');
+    if (!c)
+        return null;
+    await Promise.all(['700 90px Poppins', '700 40px "DM Sans"', '500 40px "DM Sans"'].map((f) => document.fonts?.load(f).catch(() => undefined)));
+    const stops = p.stops.slice(0, 4), imgs = await Promise.all(stops.map((s) => { const u = srcOf(s.placeId); return u ? load(u) : null; })), logo = await load(art_1.LOGO);
+    const best = (0, cover_1.coverOf)(p), real = Math.max(stops.findIndex((s, i) => imgs[i] && s.placeId === best), -1) >= 0 ? stops.findIndex((s) => s.placeId === best) : stops.findIndex((s, i) => imgs[i] && !(0, photo_1.ambientOf)(s.placeId)), first = imgs[real < 0 ? imgs.findIndex(Boolean) : real] ?? null;
+    c.fillStyle = '#11142D';
+    c.fillRect(0, 0, W, H);
+    if (first)
+        cover(c, first, 0, 0, W, 1250);
+    const g = c.createLinearGradient(0, 0, 0, 1250);
+    g.addColorStop(0, 'rgba(11,13,28,.22)');
+    g.addColorStop(0.4, 'rgba(11,13,28,.08)');
+    g.addColorStop(0.72, 'rgba(11,13,28,.86)');
+    g.addColorStop(1, '#11142D');
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, 1251);
+    // Zona segura: las apps tapan unos 250 px arriba y 300 abajo.
+    if (logo) {
+        const lw = 300, lh = (lw * logo.naturalHeight) / logo.naturalWidth;
+        c.fillStyle = '#FEF8F0';
+        round(c, 70, 250, lw + 56, lh + 44, 34);
+        c.fill();
+        c.drawImage(logo, 98, 272, lw, lh);
+    }
+    const n = stops.length, rows = 196, top = 1560 - n * rows;
+    c.textBaseline = 'alphabetic';
+    c.font = '700 92px Poppins, sans-serif';
+    const lines = wrap(c, head, W - 140, 3), price = p.total ? `${(0, format_1.money)(Math.round(p.total / p.request.people))} ${(0, i18n_1.tr)('por persona')}` : (0, i18n_1.tr)('Gratis');
+    let y = top - 120 - (lines.length - 1) * 100;
+    c.fillStyle = '#FFFFFF';
+    for (const l of lines) {
+        c.fillText(l, 70, y);
+        y += 100;
+    }
+    c.fillStyle = '#FD1B70';
+    round(c, 70, y - 70, 230, 12, 6);
+    c.fill();
+    c.font = '500 40px "DM Sans", sans-serif';
+    c.fillStyle = '#E6E8F5';
+    c.fillText(fit(c, `${(0, format_1.capital)((0, format_1.longDate)(p.request.date))}, ${(0, i18n_1.tr)(catalog_1.ZONES[p.request.zone].name)}`, W - 140), 70, top - 22 + 10);
+    // Ruta punteada que une las paradas
+    c.strokeStyle = '#FD1B70';
+    c.lineWidth = 6;
+    c.setLineDash([14, 14]);
+    c.beginPath();
+    c.moveTo(148, top + 110);
+    c.lineTo(148, top + 110 + (n - 1) * rows);
+    c.stroke();
+    c.setLineDash([]);
+    stops.forEach((s, i) => {
+        const q = (0, catalog_1.placeById)(s.placeId), cy = top + 110 + i * rows, im = imgs[i];
+        c.save();
+        c.beginPath();
+        c.arc(148, cy, 78, 0, 7);
+        c.fillStyle = '#FFFFFF';
+        c.fill();
+        c.beginPath();
+        c.arc(148, cy, 70, 0, 7);
+        c.clip();
+        if (im)
+            cover(c, im, 78, cy - 70, 140, 140);
+        else {
+            c.fillStyle = COLORS[i % 5];
+            c.fillRect(78, cy - 70, 140, 140);
+        }
+        c.restore();
+        c.fillStyle = '#FECC06';
+        c.font = '700 34px "DM Sans", sans-serif';
+        c.fillText((0, format_1.clock)(s.start), 262, cy - 14);
+        c.fillStyle = '#FFFFFF';
+        c.font = '700 46px Poppins, sans-serif';
+        c.fillText(fit(c, q.name, W - 262 - 60), 262, cy + 42);
+    });
+    c.font = '700 46px Poppins, sans-serif';
+    const pw = c.measureText(price).width + 64;
+    c.fillStyle = '#FECC06';
+    round(c, 70, 1590, pw, 86, 43);
+    c.fill();
+    c.fillStyle = '#11142D';
+    c.fillText(price, 102, 1649);
+    c.font = '500 36px "DM Sans", sans-serif';
+    c.fillStyle = '#E6E8F5';
+    c.fillText((0, format_1.span)(p.end - p.start), 70 + pw + 30, 1646);
+    c.font = '700 38px "DM Sans", sans-serif';
+    c.fillStyle = '#FFFFFF';
+    c.fillText('queplan-app.vercel.app', 70, 1740);
+    // Crédito de las fotos con licencia, y aviso de las ilustrativas
+    const by = [...new Set(stops.flatMap((s, i) => { if (!imgs[i] || (0, photo_1.ambientOf)(s.placeId))
+            return []; const f = (0, photos_1.photo)(s.placeId.startsWith('ev:') ? (0, catalog_1.placeById)(s.placeId).photo ?? '' : s.placeId); return f ? [`${f.by} (${f.license})`] : []; }))], amb = stops.some((s) => (0, photo_1.ambientOf)(s.placeId));
+    c.font = '400 20px "DM Sans", sans-serif';
+    c.fillStyle = 'rgba(255,255,255,.62)';
+    wrap(c, `${by.length ? `${(0, i18n_1.tr)('Fotos')}: ${by.join(', ')}. ` : ''}${amb ? (0, i18n_1.tr)('Incluye imágenes ilustrativas.') : ''}`, W - 140, 3).forEach((l, i) => c.fillText(l, 70, 1790 + i * 26));
+    return new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.9));
+}
+/** Abre el menú de compartir del teléfono con la imagen, o la descarga si el navegador no puede. */
+async function shareImage(b, text) {
+    const f = new File([b], 'que-plan.jpg', { type: 'image/jpeg' }), nav = navigator;
+    if (nav.canShare?.({ files: [f] })) {
+        try {
+            await nav.share({ files: [f], text });
+            return 'compartida';
+        }
+        catch {
+            return 'nada';
+        }
+    }
+    saveImage(b);
+    return 'descargada';
+}
+function saveImage(b) { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'que-plan.jpg'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+
+},
+"apps/mobile/src/ui/copy.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.copyText = copyText;
+const react_native_1 = require("react-native");
+/** Copia en la web; en el teléfono abre el menú de compartir. */
+async function copyText(s) {
+    const c = globalThis.navigator?.clipboard;
+    try {
+        if (c)
+            await c.writeText(s);
+        else
+            await react_native_1.Share.share({ message: s });
+        return true;
+    }
+    catch {
+        return false;
+    }
 }
 
 },
@@ -24430,11 +25498,11 @@ const store_1 = require("apps/mobile/src/state/store.js");
 const kit_1 = require("apps/mobile/src/ui/kit.js");
 const photo_1 = require("apps/mobile/src/ui/photo.js");
 const events_2 = require("apps/mobile/src/ui/events.js");
-const Home_1 = require("apps/mobile/src/screens/Home.js");
+const cover_1 = require("apps/mobile/src/ui/cover.js");
 exports.VARIANT = { ideal: 'El que mejor te queda', economico: 'El que menos gasta', diferente: 'El diferente', sorpresa: 'Tu sorpresa' };
 /** Mosaico: la parada principal grande y las demás a un lado. */
 function Mosaic({ plan, height }) {
-    const main = (0, Home_1.coverOf)(plan), rest = plan.stops.map((s) => s.placeId).filter((x) => x !== main).slice(0, 2);
+    const main = (0, cover_1.coverOf)(plan), rest = plan.stops.map((s) => s.placeId).filter((x) => x !== main).slice(0, 2);
     return (react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', height, gap: 3 } },
         react_1.default.createElement(react_native_1.View, { style: { flex: 2, overflow: 'hidden' } },
             react_1.default.createElement(photo_1.Pic, { id: main }),
@@ -24553,8 +25621,10 @@ const kit_1 = require("apps/mobile/src/ui/kit.js");
 const photo_1 = require("apps/mobile/src/ui/photo.js");
 const places_1 = require("apps/mobile/src/ui/places.js");
 const TabBar_1 = require("apps/mobile/src/ui/TabBar.js");
+const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const Backup_1 = require("apps/mobile/src/ui/Backup.js");
 const Catalog_1 = require("apps/mobile/src/screens/Catalog.js");
-const Home_1 = require("apps/mobile/src/screens/Home.js");
+const cover_1 = require("apps/mobile/src/ui/cover.js");
 const PlanDetail_1 = require("apps/mobile/src/screens/PlanDetail.js");
 /** El plan guardado como boleto. El código de barras es un adorno: no sirve para entrar a ningún lugar. */
 function TicketCard({ plan, onPress, bg }) {
@@ -24562,9 +25632,9 @@ function TicketCard({ plan, onPress, bg }) {
     return (react_1.default.createElement(kit_1.Tap, { onPress: onPress, label: `${plan.title}, ${(0, format_1.longDate)(date)}. Abrir`, style: { borderRadius: tokens_1.RADIUS.l, overflow: 'hidden', backgroundColor: tint } },
         react_1.default.createElement(react_native_1.View, { style: { height: 210, justifyContent: 'flex-end' } },
             react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } },
-                react_1.default.createElement(photo_1.Pic, { id: (0, Home_1.coverOf)(plan) })),
+                react_1.default.createElement(photo_1.Pic, { id: (0, cover_1.coverOf)(plan) })),
             react_1.default.createElement(photo_1.Shade, { to: 0.88 }),
-            react_1.default.createElement(photo_1.Illus, { id: (0, Home_1.coverOf)(plan) }),
+            react_1.default.createElement(photo_1.Illus, { id: (0, cover_1.coverOf)(plan) }),
             react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'flex-end', gap: 14, padding: 18 } },
                 react_1.default.createElement(react_native_1.View, { style: { width: 62, borderRadius: 14, backgroundColor: t.sun, alignItems: 'center', paddingVertical: 7 } },
                     react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: "#11142D", style: { fontFamily: tokens_1.FONT.strong, lineHeight: 16 } }, (0, format_1.shortMonth)(date).toUpperCase()),
@@ -24599,7 +25669,7 @@ function Trail({ plan, onPick }) {
         })));
 }
 function Plans() {
-    const { t, saved, favs } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)(), W = Math.min((0, react_native_1.useWindowDimensions)().width, 480), [id, setId] = (0, react_1.useState)(null), [tab, setTab] = (0, react_1.useState)((0, expo_router_1.useLocalSearchParams)().tab === 'favoritos' ? 'favoritos' : 'todos');
+    const { t, saved, favs, groups, code } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)(), W = Math.min((0, react_native_1.useWindowDimensions)().width, 480), [id, setId] = (0, react_1.useState)(null), [backup, setBackup] = (0, react_1.useState)(false), [tab, setTab] = (0, react_1.useState)((0, expo_router_1.useLocalSearchParams)().tab === 'favoritos' ? 'favoritos' : 'todos');
     const today = (0, engine_1.dateFor)('hoy'), next = saved.filter((p) => p.request.date >= today).sort((a, b) => a.request.date.localeCompare(b.request.date)), past = saved.filter((p) => p.request.date < today), first = next[0];
     const open = (p) => router.push(`/plan/${p.id}`);
     const Tabs = [['todos', 'Todos', saved.length], ['proximos', 'Próximos', next.length], ['pasados', 'Pasados', past.length], ['favoritos', 'Favoritos', favs.length]].map(([k, l, n]) => (react_1.default.createElement(kit_1.Tap, { key: k, role: "tab", selected: tab === k, label: `${l}: ${n}`, onPress: () => setTab(k), style: { minHeight: 46, paddingHorizontal: 17, flexDirection: 'row', gap: 7, borderRadius: tokens_1.RADIUS.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === k ? t.primary : t.card } },
@@ -24620,7 +25690,17 @@ function Plans() {
                 react_1.default.createElement(deco_1.Title, { spark: true }, "Mis planes")),
             react_1.default.createElement(kit_1.MenuBtn, null)),
         react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { gap: 8, paddingHorizontal: 20 } }, Tabs),
-        saved.length || favs.length ? react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub, style: { paddingHorizontal: 20, marginTop: -8 } }, "Se guardan en este tel\u00E9fono y navegador. Si borras los datos del navegador, se pierden.") : null,
+        saved.length || favs.length || groups.length ? react_1.default.createElement(kit_1.Tap, { onPress: () => setBackup(true), label: "Respaldo de mis planes", style: { marginHorizontal: 20, marginTop: -6, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 } },
+            react_1.default.createElement(kit_1.Icon, { name: code ? 'check' : 'lock', size: 18, color: t.primary }),
+            react_1.default.createElement(kit_1.T, { kind: "small", color: t.primary, style: { flex: 1, fontFamily: tokens_1.FONT.strong } }, code ? 'Respaldo activo. Ver mi código' : 'Solo están en este teléfono. Respáldalos sin crear cuenta')) : null,
+        tab === 'todos' && groups.length ? react_1.default.createElement(react_native_1.View, { style: { gap: 10, paddingHorizontal: 20 } },
+            react_1.default.createElement(kit_1.T, { kind: "head", heading: true }, "Votaciones"),
+            groups.slice(0, 6).map((g) => react_1.default.createElement(kit_1.Tap, { key: g.id, onPress: () => router.push(`/grupo/${g.id}`), label: (0, i18n_1.tr)(g.title), style: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 16, borderRadius: tokens_1.RADIUS.m, backgroundColor: t.card } },
+                react_1.default.createElement(kit_1.Icon, { name: "vote", color: t.route }),
+                react_1.default.createElement(react_native_1.View, { style: { flex: 1, minWidth: 0 } },
+                    react_1.default.createElement(kit_1.T, { kind: "label", lines: 1 }, g.title),
+                    react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, (0, format_1.longDate)(g.date))),
+                react_1.default.createElement(kit_1.Icon, { name: "next", size: 17, color: t.sub })))) : null,
         tab === 'todos' ? saved.length ? react_1.default.createElement(react_native_1.View, { style: { gap: 18, paddingHorizontal: 20 } },
             [...next, ...past].map((p) => react_1.default.createElement(react_native_1.View, { key: p.id, style: { gap: 6 } },
                 react_1.default.createElement(kit_1.T, { kind: "label", color: p.request.date < today ? t.sub : t.primary, style: { paddingHorizontal: 4 } }, p.request.date < today ? `Ya pasó: ${(0, format_1.longDate)(p.request.date)}` : (0, format_1.capital)((0, format_1.longDate)(p.request.date))),
@@ -24642,11 +25722,12 @@ function Plans() {
                 react_1.default.createElement(TicketCard, { plan: p, bg: t.bg, onPress: () => open(p) })))) : null)) : react_1.default.createElement(Empty, { text: "Aqu\u00ED aparecen los planes que guardes, listos para el d\u00EDa de la salida.", btn: "Armar mi primer plan", go: () => router.navigate('/crear') }) : null,
         tab === 'pasados' ? past.length ? react_1.default.createElement(react_native_1.View, { style: { gap: 14, paddingHorizontal: 16 } }, past.map((p) => react_1.default.createElement(TicketCard, { key: p.id, plan: p, bg: t.bg, onPress: () => open(p) }))) : react_1.default.createElement(Empty, { text: "Cuando pase la fecha de un plan guardado, se queda aqu\u00ED como recuerdo.", btn: "Ver experiencias", go: () => router.push('/experiencias') }) : null,
         tab === 'favoritos' ? favs.length ? react_1.default.createElement(react_native_1.View, { style: { gap: 24, paddingHorizontal: 20 } }, favs.map((x) => react_1.default.createElement(places_1.PlaceCard, { key: x, place: (0, catalog_1.placeById)(x), wide: true, onPress: () => setId(x) }))) : react_1.default.createElement(Empty, { text: "Toca el coraz\u00F3n de un lugar y lo guardamos aqu\u00ED.", btn: "Explorar lugares", go: () => router.navigate('/explorar') }) : null,
+        react_1.default.createElement(Backup_1.Backup, { open: backup, onClose: () => setBackup(false) }),
         react_1.default.createElement(places_1.PlaceSheet, { id: id, onClose: () => setId(null) })));
 }
 
 },
-"apps/mobile/src/screens/Catalog.js":(module,exports,require)=>{"use strict";
+"apps/mobile/src/ui/Backup.js":(module,exports,require)=>{"use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
     var desc = Object.getOwnPropertyDescriptor(m, k);
@@ -24681,85 +25762,66 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PlanRow = PlanRow;
-exports.Catalog = Catalog;
-const expo_router_1 = require("expo-router");
+exports.BackupSync = BackupSync;
+exports.Backup = Backup;
 const react_1 = __importStar(require("react"));
 const react_native_1 = require("react-native");
-const react_native_safe_area_context_1 = require("react-native-safe-area-context");
-const catalog_1 = require("apps/mobile/src/core/catalog.js");
-const engine_1 = require("apps/mobile/src/core/engine.js");
-const feed_1 = require("apps/mobile/src/core/feed.js");
-const feedTotal_1 = require("apps/mobile/src/core/feedTotal.js");
-const format_1 = require("apps/mobile/src/core/format.js");
+const backup_1 = require("apps/mobile/src/core/backup.js");
 const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const net_1 = require("apps/mobile/src/core/net.js");
 const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const notice_1 = require("apps/mobile/src/state/notice.js");
 const store_1 = require("apps/mobile/src/state/store.js");
-const deco_1 = require("apps/mobile/src/ui/deco.js");
+const copy_1 = require("apps/mobile/src/ui/copy.js");
 const kit_1 = require("apps/mobile/src/ui/kit.js");
-const photo_1 = require("apps/mobile/src/ui/photo.js");
-/** Plan en tarjeta compacta: fotos, paradas, costo y guardar sin abrirlo. */
-function PlanRow({ plan, onPress }) {
-    const { t, isSaved, toggleSaved } = (0, store_1.useStore)(), on = isSaved(plan.id), each = Math.round(plan.total / plan.request.people);
-    return (react_1.default.createElement(react_native_1.View, { style: [(0, kit_1.card)(t), { overflow: 'hidden' }] },
-        react_1.default.createElement(kit_1.Tap, { onPress: onPress, label: `${(0, i18n_1.tr)(plan.title)}. ${plan.stops.map((s) => (0, catalog_1.placeById)(s.placeId).name).join(', ')}` },
-            react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 3, height: 128 } }, plan.stops.map((s) => react_1.default.createElement(react_native_1.View, { key: s.placeId, style: { flex: 1, overflow: 'hidden', backgroundColor: '#11142D' } },
-                react_1.default.createElement(photo_1.Pic, { id: s.placeId }),
-                react_1.default.createElement(photo_1.Illus, { id: s.placeId, short: true, style: { left: 5, top: 5 } })))),
-            react_1.default.createElement(react_native_1.View, { style: { padding: 16, paddingRight: 62, gap: 6 } },
-                react_1.default.createElement(kit_1.T, { kind: "head" }, plan.title),
-                plan.stops.map((s) => react_1.default.createElement(react_native_1.View, { key: s.placeId, style: { flexDirection: 'row', gap: 8 } },
-                    react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.primary, style: { width: 76, fontFamily: tokens_1.FONT.strong } }, (0, format_1.clock)(s.start)),
-                    react_1.default.createElement(kit_1.T, { kind: "small", raw: true, style: { flex: 1 }, lines: 1 }, (0, catalog_1.placeById)(s.placeId).name))),
-                react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.sub }, `${(0, i18n_1.tr)(catalog_1.ZONES[plan.request.zone].name)}, ${(0, format_1.span)(plan.end - plan.start)}, ${plan.activityCost ? `${(0, format_1.money)(each)} ${(0, i18n_1.tr)('por persona')}` : plan.travelCost ? `${(0, i18n_1.tr)('entradas gratis')}, ${(0, i18n_1.tr)('traslado')} ${(0, format_1.money)(each)}` : (0, i18n_1.tr)('Gratis')}`))),
-        react_1.default.createElement(kit_1.Tap, { onPress: () => toggleSaved(plan), selected: on, label: on ? 'Quitar de mis planes' : 'Guardar plan', style: { position: 'absolute', right: 12, top: 140, width: 46, height: 46, borderRadius: 23, backgroundColor: on ? t.route : t.bg, alignItems: 'center', justifyContent: 'center' } },
-            react_1.default.createElement(kit_1.Icon, { name: "save", color: on ? '#FFFFFF' : t.ink, fill: on ? '#FFFFFF' : 'none', size: 22 }))));
+/** Al abrir la app con respaldo activo, primero se trae lo que haya en la nube y se suma a lo de este teléfono. */
+function BackupSync() {
+    const { ready, code, restore } = (0, store_1.useStore)();
+    (0, react_1.useEffect)(() => { if (ready && code && (0, backup_1.canBackup)())
+        void (0, backup_1.pullBackup)(code).then((x) => { if (!(0, net_1.failed)(x))
+            restore(x); }).catch(() => undefined); }, [ready]);
+    return null;
 }
-const WITH = [['ninos', 'Con niñas y niños'], ['mascotas', 'Con mascota'], ['pareja', 'En pareja'], ['amigos', 'Con amigos'], ['solo', 'Por mi cuenta']];
-let kept = null;
-/** Todas las combinaciones posibles, página por página. */
-function Catalog() {
-    const { t, request: r, putPlan } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)(), ask = (0, expo_router_1.useLocalSearchParams)();
-    const k0 = (0, react_1.useRef)(ask.precio ? null : kept).current, first = (0, react_1.useRef)(true);
-    const [when, setWhen] = (0, react_1.useState)(k0?.when ?? 'finde'), [price, setPrice] = (0, react_1.useState)(ask.precio && ask.precio in feed_1.PRICES ? ask.precio : k0?.price ?? null), [moment, setMoment] = (0, react_1.useState)(k0?.moment ?? null), [zone, setZone] = (0, react_1.useState)(k0?.zone ?? null), [who, setWho] = (0, react_1.useState)(k0?.who ?? null);
-    const [list, setList] = (0, react_1.useState)(k0?.list ?? []), [end, setEnd] = (0, react_1.useState)(k0?.end ?? false), seen = (0, react_1.useRef)(k0?.seen ?? new Set()), page = (0, react_1.useRef)(k0?.page ?? 0), seed = (0, react_1.useRef)(k0?.seed ?? Date.now() % 1e9), date = (0, engine_1.dateFor)(when);
-    const load = (fresh) => {
-        if (fresh) {
-            seen.current = new Set();
-            page.current = 0;
+function Backup({ open, onClose }) {
+    const { t, code, setCode, snapshot, restore } = (0, store_1.useStore)(), [busy, setBusy] = (0, react_1.useState)(false), [text, setText] = (0, react_1.useState)(''), [err, setErr] = (0, react_1.useState)('');
+    const run = async (f) => { setBusy(true); setErr(''); try {
+        await f();
+    }
+    catch {
+        setErr('No se pudo completar');
+    } setBusy(false); };
+    const start = () => run(async () => { const c = (0, backup_1.newCode)(), r = await (0, backup_1.pushBackup)(c, snapshot()); if ((0, net_1.failed)(r)) {
+        setErr(r.error);
+        return;
+    } setCode(c); (0, net_1.track)('respaldo_activo'); });
+    const bring = () => run(async () => { const c = (0, backup_1.readCode)(text); if (!c) {
+        setErr('El código tiene 16 letras y números. Revísalo.');
+        return;
+    } const r = await (0, backup_1.pullBackup)(c); if ((0, net_1.failed)(r)) {
+        setErr(r.error);
+        return;
+    } const n = restore(r); setCode(c); setText(''); (0, notice_1.notify)({ text: n === 1 ? 'Recuperamos 1 plan' : `Recuperamos ${n} planes`, go: '/planes', label: 'Ver mis planes' }); onClose(); });
+    const stop = () => run(async () => { if (code) {
+        const r = await (0, backup_1.dropBackup)(code);
+        if ((0, net_1.failed)(r)) {
+            setErr(r.error);
+            return;
         }
-        const f = { date, moment, price, zone, company: who }, got = (0, feed_1.feed)(f, r, 10, seen.current, seed.current + page.current++ * 7919);
-        setList((l) => (fresh ? got : [...l, ...got]));
-        setEnd(got.length < 4);
-    };
-    (0, react_1.useEffect)(() => { const back = first.current && !!k0?.list.length && k0.list[0].request.date === date; first.current = false; if (!back)
-        load(true); }, [when, price, moment, zone, who]);
-    (0, react_1.useEffect)(() => { kept = { when, price, moment, zone, who, list, end, seen: seen.current, page: page.current, seed: seed.current }; });
-    const line = (kids) => react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { paddingHorizontal: 20, gap: 8 } }, kids);
-    return (react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg } },
-        react_1.default.createElement(kit_1.Header, { title: "Cat\u00E1logo de planes", onBack: () => router.back() }),
-        react_1.default.createElement(react_native_1.ScrollView, { style: { flex: 1 }, contentContainerStyle: { paddingBottom: 32 + inset.bottom, gap: 12 } },
-            react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, gap: 4 } },
-                react_1.default.createElement(deco_1.Title, null, `${(0, format_1.thousands)(feedTotal_1.FEED_TOTAL.all)} planes posibles`),
-                react_1.default.createElement(kit_1.T, { color: t.sub }, `Para un solo sábado, con lugares reales que quedan cerca y abren a esa hora. ${(0, format_1.thousands)(feedTotal_1.FEED_TOTAL.free)} tienen entradas gratis.`)),
-            line(react_1.default.createElement(react_1.default.Fragment, null, [['hoy', 'Hoy'], ['manana', 'Mañana'], ['finde', 'Sábado']].map(([w, l]) => react_1.default.createElement(kit_1.Pill, { key: w, title: l, on: when === w, onPress: () => setWhen(w) })))),
-            line(react_1.default.createElement(react_1.default.Fragment, null,
-                react_1.default.createElement(kit_1.Pill, { title: "Cualquier precio", on: !price, onPress: () => setPrice(null) }),
-                ['gratis', '200', '500', 'mas'].map((k) => react_1.default.createElement(kit_1.Pill, { key: k, title: feed_1.PRICES[k], on: price === k, onPress: () => setPrice(k) })))),
-            line(react_1.default.createElement(react_1.default.Fragment, null,
-                react_1.default.createElement(kit_1.Pill, { title: "Todo el d\u00EDa", on: !moment, onPress: () => setMoment(null) }),
-                Object.keys(feed_1.MOMENTS).map((k) => react_1.default.createElement(kit_1.Pill, { key: k, title: k === 'manana' ? 'Por la mañana' : feed_1.MOMENTS[k].label, on: moment === k, onPress: () => setMoment(k) })),
-                WITH.map(([k, l]) => react_1.default.createElement(kit_1.Pill, { key: k, role: "checkbox", title: l, on: who === k, onPress: () => setWho(who === k ? null : k) })))),
-            line(react_1.default.createElement(react_1.default.Fragment, null,
-                react_1.default.createElement(kit_1.Pill, { title: "Toda la ciudad", on: !zone, onPress: () => setZone(null) }),
-                Object.keys(catalog_1.ZONES).map((z) => react_1.default.createElement(kit_1.Pill, { key: z, title: catalog_1.ZONES[z].name, on: zone === z, onPress: () => setZone(z) })))),
-            react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, paddingTop: 6, gap: 16 } },
-                react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, (0, format_1.capital)((0, format_1.longDate)(date))),
-                list.map((p) => react_1.default.createElement(PlanRow, { key: p.id, plan: p, onPress: () => { putPlan(p); router.push(`/plan/${p.id}`); } })),
-                list.length ? null : react_1.default.createElement(react_native_1.View, { style: { gap: 4, paddingVertical: 16 } },
-                    react_1.default.createElement(kit_1.T, { kind: "head" }, "Nada con esos filtros"),
-                    react_1.default.createElement(kit_1.T, { color: t.sub }, "Quita uno o cambia de d\u00EDa: hay lugares que cierran ciertos d\u00EDas.")),
-                list.length && !end ? react_1.default.createElement(kit_1.Btn, { title: "Ver m\u00E1s planes", icon: "plus", onPress: () => load(false) }) : list.length ? react_1.default.createElement(kit_1.T, { center: true, kind: "small", color: t.sub }, "Ya viste casi todo lo que cumple esos filtros.") : null))));
+    } setCode(null); (0, notice_1.notify)({ text: 'Respaldo borrado de la nube' }); });
+    return (react_1.default.createElement(kit_1.Sheet, { open: open, onClose: onClose, title: "Respaldo de mis planes" },
+        !(0, backup_1.canBackup)() ? react_1.default.createElement(kit_1.T, null, "El respaldo funciona por ahora en la web de Qu\u00E9 plan?.") : code ? react_1.default.createElement(react_1.default.Fragment, null,
+            react_1.default.createElement(kit_1.T, { color: t.sub }, "Tus planes se respaldan solos. Con este c\u00F3digo los abres en otro tel\u00E9fono. Gu\u00E1rdalo: sin \u00E9l no podemos recuperarlos."),
+            react_1.default.createElement(react_native_1.View, { style: { borderRadius: tokens_1.RADIUS.m, backgroundColor: t.sun, padding: 18, alignItems: 'center' } },
+                react_1.default.createElement(kit_1.T, { kind: "head", raw: true, color: t.onSun, style: { letterSpacing: 1 } }, (0, backup_1.showCode)(code))),
+            react_1.default.createElement(kit_1.Btn, { title: "Copiar c\u00F3digo", onPress: () => void (0, copy_1.copyText)((0, backup_1.showCode)(code)).then((ok) => (0, notice_1.notify)({ text: ok ? 'Código copiado' : 'No se pudo copiar' })) }),
+            react_1.default.createElement(kit_1.Btn, { title: "Apagar y borrar de la nube", tone: "quiet", disabled: busy, onPress: () => void stop() }),
+            react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Quien tenga el c\u00F3digo puede ver tus planes. No lo compartas.")) : react_1.default.createElement(react_1.default.Fragment, null,
+            react_1.default.createElement(kit_1.T, { color: t.sub }, "Sin correo ni contrase\u00F1a. Tu tel\u00E9fono cifra tus planes, favoritos y opiniones con un c\u00F3digo que solo tienes t\u00FA."),
+            react_1.default.createElement(kit_1.Btn, { title: busy ? 'Preparando' : 'Activar respaldo', disabled: busy, onPress: () => void start() }),
+            react_1.default.createElement(kit_1.T, { kind: "head", style: { paddingTop: 8 } }, "\u00BFYa tienes un c\u00F3digo?"),
+            react_1.default.createElement(react_native_1.TextInput, { value: text, onChangeText: setText, maxLength: 24, autoCapitalize: "characters", accessibilityLabel: (0, i18n_1.tr)('Código de respaldo'), placeholder: "XXXX-XXXX-XXXX-XXXX", placeholderTextColor: t.sub, style: { height: 54, borderRadius: tokens_1.RADIUS.m, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, paddingHorizontal: 16, fontFamily: tokens_1.FONT.body, fontSize: 17, color: t.ink } }),
+            react_1.default.createElement(kit_1.Btn, { title: "Recuperar mis planes", tone: "quiet", disabled: busy || text.length < 16, onPress: () => void bring() })),
+        err ? react_1.default.createElement(kit_1.T, { color: t.warnInk, style: { backgroundColor: t.warnBg, padding: 12, borderRadius: tokens_1.RADIUS.m } }, err) : null));
 }
 
 },
@@ -24812,8 +25874,9 @@ const deco_1 = require("apps/mobile/src/ui/deco.js");
 const TabBar_1 = require("apps/mobile/src/ui/TabBar.js");
 const format_1 = require("apps/mobile/src/core/format.js");
 const engine_1 = require("apps/mobile/src/core/engine.js");
-const Home_1 = require("apps/mobile/src/screens/Home.js");
+const cover_1 = require("apps/mobile/src/ui/cover.js");
 const photos_1 = require("apps/mobile/src/design/photos.js");
+const Backup_1 = require("apps/mobile/src/ui/Backup.js");
 const kit_1 = require("apps/mobile/src/ui/kit.js");
 const Guide_1 = require("apps/mobile/src/ui/Guide.js");
 const events_1 = require("apps/mobile/src/ui/events.js");
@@ -24833,6 +25896,7 @@ const BADGES = [
 function Profile() {
     const { t, name, setName, theme, setTheme, request: r, lang, visitor, taste, dares, saved, reset } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)();
     const { avatar, setAvatar } = (0, store_1.useStore)(), W = Math.min((0, react_native_1.useWindowDimensions)().width, 480), face = AVATARS.find(([a]) => a === avatar) ?? AVATARS[0], won = BADGES.map(([, , ok]) => saved.some(ok)), zones = new Set(saved.map((p) => p.request.zone)).size;
+    const { code } = (0, store_1.useStore)(), [backup, setBackup] = (0, react_1.useState)(false);
     const [edit, setEdit] = (0, react_1.useState)(null);
     const item = (label, value, go) => (react_1.default.createElement(kit_1.Tap, { onPress: go, label: `${label}: ${value}. Cambiar`, style: { flexDirection: 'row', alignItems: 'center', minHeight: 64, gap: 12, borderBottomWidth: 1, borderColor: t.line } },
         react_1.default.createElement(react_native_1.View, { style: { flex: 1, minWidth: 0 } },
@@ -24884,7 +25948,7 @@ function Profile() {
             saved.length ? react_1.default.createElement(react_native_1.View, { style: { gap: 18 } },
                 react_1.default.createElement(deco_1.Title, { kind: "title", spark: true }, "Mis recuerdos"),
                 react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { gap: 18, paddingVertical: 12, paddingHorizontal: 8 } }, saved.slice(0, 8).map((p, i) => react_1.default.createElement(kit_1.Tap, { key: p.id, onPress: () => router.push(`/plan/${p.id}`), label: p.title },
-                    react_1.default.createElement(deco_1.Polaroid, { id: (0, Home_1.coverOf)(p), w: W * 0.43, h: W * 0.36, rot: i % 2 ? 3 : -3, tape: i % 2 ? 'cinta' : 'cuadros', label: `${(0, i18n_1.tr)(catalog_1.ZONES[p.request.zone].name)}, ${(0, format_1.parseDate)(p.request.date).getDate()} ${(0, format_1.shortMonth)(p.request.date)}` }))))) : null,
+                    react_1.default.createElement(deco_1.Polaroid, { id: (0, cover_1.coverOf)(p), w: W * 0.43, h: W * 0.36, rot: i % 2 ? 3 : -3, tape: i % 2 ? 'cinta' : 'cuadros', label: `${(0, i18n_1.tr)(catalog_1.ZONES[p.request.zone].name)}, ${(0, format_1.parseDate)(p.request.date).getDate()} ${(0, format_1.shortMonth)(p.request.date)}` }))))) : null,
             react_1.default.createElement(react_native_1.View, null,
                 react_1.default.createElement(deco_1.Title, { kind: "title" }, "Mis preferencias"),
                 item('Intereses', r.interests.length ? r.interests.map((c) => (0, i18n_1.tr)(catalog_1.CATEGORIES[c])).join(', ') : 'Sin elegir', () => setEdit('gustos')),
@@ -24893,8 +25957,10 @@ function Profile() {
                 item('Presupuesto y compañía', `${(0, i18n_1.tr)((0, choices_1.budgetLabel)(r))}, ${(0, i18n_1.tr)((0, choices_1.companyLabel)(r)).toLowerCase()}`, () => router.navigate('/crear')),
                 item('Retos de la ciudad', `${(0, i18n_1.tr)((0, tools_1.levelOf)(dares.length))}, ${dares.length}/${tools_1.DARES.length}`, () => router.push('/herramienta/retos')),
                 item('Herramientas', 'Ruleta, votación, cuenta, frases y lista', () => router.push('/herramientas')),
+                item('Respaldo', code ? 'Activo. Ver mi código' : 'Lleva tus planes a otro teléfono sin crear cuenta', () => setBackup(true)),
                 item('Ajustes', 'Idioma, colores, tus datos y créditos', () => setEdit('ajustes'))),
             react_1.default.createElement(kit_1.DemoNote, null)),
+        react_1.default.createElement(Backup_1.Backup, { open: backup, onClose: () => setBackup(false) }),
         react_1.default.createElement(kit_1.Sheet, { open: edit === 'retrato', onClose: () => setEdit(null), title: "Tu bit\u00E1cora" },
             react_1.default.createElement(react_native_1.TextInput, { value: name, onChangeText: setName, maxLength: 24, accessibilityLabel: (0, i18n_1.tr)('Tu nombre'), placeholder: (0, i18n_1.tr)('¿Cómo te llamamos?'), placeholderTextColor: t.sub, style: { height: 54, borderRadius: tokens_1.RADIUS.m, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, paddingHorizontal: 16, fontFamily: tokens_1.FONT.body, fontSize: 17, color: t.ink } }),
             react_1.default.createElement(kit_1.T, { kind: "head" }, "\u00BFC\u00F3mo sales normalmente?"),
@@ -25105,7 +26171,7 @@ const deco_1 = require("apps/mobile/src/ui/deco.js");
 const Envelope_1 = require("apps/mobile/src/ui/Envelope.js");
 const hero_1 = require("apps/mobile/src/ui/hero.js");
 const choices_1 = require("apps/mobile/src/ui/choices.js");
-const Home_1 = require("apps/mobile/src/screens/Home.js");
+const cover_1 = require("apps/mobile/src/ui/cover.js");
 const kit_1 = require("apps/mobile/src/ui/kit.js");
 const MODES = [
     ['Algo diferente', 'libre', {}], ['Una cita inolvidable', 'romantico', { company: 'cita', people: 2 }], ['Aventura gastronómica', 'gastronomico', {}],
@@ -25161,7 +26227,7 @@ function Surprise() {
                 none ? react_1.default.createElement(kit_1.T, { kind: "label", color: t.warnInk }, "Con esos l\u00EDmites no sale ninguna sorpresa. Sube el tiempo, el presupuesto o cambia la hora.") : null,
                 react_1.default.createElement(kit_1.Btn, { title: "Preparar mi sorpresa", icon: "spark", onPress: prepare }),
                 react_1.default.createElement(kit_1.DemoNote, null))));
-    const ids = plan.stops.map((s) => s.placeId), cover = (0, Home_1.coverOf)(plan);
+    const ids = plan.stops.map((s) => s.placeId), cover = (0, cover_1.coverOf)(plan);
     if (stage !== 'listo')
         return (react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg, overflow: 'hidden' } },
             react_1.default.createElement(react_native_1.ScrollView, { style: { flex: 1 }, contentContainerStyle: { paddingBottom: 20 } },
@@ -25349,6 +26415,211 @@ function Welcome() {
 }
 
 },
+"apps/mobile/src/screens/Group.js":(module,exports,require)=>{"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.GroupScreen = GroupScreen;
+const expo_router_1 = require("expo-router");
+const react_1 = __importStar(require("react"));
+const react_native_1 = require("react-native");
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const engine_1 = require("apps/mobile/src/core/engine.js");
+const format_1 = require("apps/mobile/src/core/format.js");
+const group_1 = require("apps/mobile/src/core/group.js");
+const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const links_1 = require("apps/mobile/src/core/links.js");
+const net_1 = require("apps/mobile/src/core/net.js");
+const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const notice_1 = require("apps/mobile/src/state/notice.js");
+const store_1 = require("apps/mobile/src/state/store.js");
+const deco_1 = require("apps/mobile/src/ui/deco.js");
+const Invite_1 = require("apps/mobile/src/ui/Invite.js");
+const copy_1 = require("apps/mobile/src/ui/copy.js");
+const kit_1 = require("apps/mobile/src/ui/kit.js");
+const photo_1 = require("apps/mobile/src/ui/photo.js");
+const places_1 = require("apps/mobile/src/ui/places.js");
+const cover_1 = require("apps/mobile/src/ui/cover.js");
+const ANSWER = [['si', 'Voy'], ['quiza', 'Quizá'], ['no', 'No puedo']];
+const TINT = ['#272FDA', '#C90E52', '#005C4B', '#5E2A99', '#A3340B', '#11142D'];
+function GroupScreen() {
+    const { id = '' } = (0, expo_router_1.useLocalSearchParams)(), { t, secret, name, setName, addGroup, putPlan, isSaved, toggleSaved, request } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)();
+    const [g, setG] = (0, react_1.useState)(null), [err, setErr] = (0, react_1.useState)(''), [picks, setPicks] = (0, react_1.useState)([]), [going, setGoing] = (0, react_1.useState)(null), [busy, setBusy] = (0, react_1.useState)(false), [swap, setSwap] = (0, react_1.useState)(null), [see, setSee] = (0, react_1.useState)(null), [edit, setEdit] = (0, react_1.useState)(false), touched = (0, react_1.useRef)(false), left = (0, react_1.useRef)(40);
+    const take = (0, react_1.useCallback)((x) => {
+        setG(x);
+        setErr('');
+        const me = x.votes.find((v) => v.me);
+        if (!touched.current) {
+            setPicks(me ? me.picks : x.plan.stops.map((s) => s.id));
+            setGoing(me ? me.going : null);
+            setEdit(!me && !x.closed);
+        }
+        addGroup({ id: x.id, title: x.plan.title, date: x.plan.date, mine: x.host });
+    }, []);
+    const pull = (0, react_1.useCallback)(async () => { const r = await (0, group_1.readGroup)(id, secret); if ((0, net_1.failed)(r))
+        setErr((e) => e || r.error);
+    else
+        take(r); }, [id, secret, take]);
+    (0, react_1.useEffect)(() => {
+        void pull();
+        (0, net_1.track)('grupo_abierto');
+        // Mientras la pantalla está abierta se actualiza sola, unos minutos como máximo.
+        const k = setInterval(() => { if (left.current-- > 0 && globalThis.document?.hidden !== true)
+            void pull(); }, 15000);
+        return () => clearInterval(k);
+    }, [pull]);
+    if (!g || !(0, group_1.known)(g))
+        return (react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg } },
+            react_1.default.createElement(kit_1.Header, { title: "Plan en grupo", onBack: () => router.navigate('/inicio') }),
+            react_1.default.createElement(react_native_1.View, { style: { padding: 24, gap: 16 } },
+                react_1.default.createElement(kit_1.T, { kind: "head" }, g ? 'Este plan tiene un lugar que ya no está' : err ? (err === 'No existe' ? 'Este enlace ya no existe' : 'No pudimos abrir la votación') : 'Abriendo la votación'),
+                err ? react_1.default.createElement(react_1.default.Fragment, null,
+                    react_1.default.createElement(kit_1.T, { color: t.sub }, err === 'No existe' ? 'Las votaciones se borran solas a los 90 días. Pide un enlace nuevo o arma tu propio plan.' : err),
+                    react_1.default.createElement(kit_1.Btn, { title: "Intentar otra vez", onPress: () => { setErr(''); void pull(); } }),
+                    react_1.default.createElement(kit_1.Btn, { title: "Armar mi plan", tone: "quiet", onPress: () => router.navigate('/crear') })) : null)));
+    const win = (0, group_1.winners)(g), plan = (0, group_1.groupPlan)(g), me = g.votes.find((v) => v.me), yes = g.votes.filter((v) => v.going === 'si').length, maybe = g.votes.filter((v) => v.going === 'quiza').length, mine = (0, group_1.groupPlan)(g, picks.length === g.plan.stops.length ? picks : win);
+    const choose = (i, x) => { touched.current = true; setPicks((p) => p.map((y, j) => (j === i ? x : y === x ? g.plan.stops[j].id : y))); };
+    const vote = async () => {
+        if (!going) {
+            (0, notice_1.notify)({ text: 'Dinos si vas, quizá o no puedes' });
+            return;
+        }
+        setBusy(true);
+        const r = await (0, group_1.sendVote)(g.id, secret, name.trim(), going, picks);
+        setBusy(false);
+        if ((0, net_1.failed)(r)) {
+            (0, notice_1.notify)({ text: r.error });
+            if (r.error.includes('cerró')) {
+                touched.current = false;
+                void pull();
+            }
+            return;
+        }
+        touched.current = false;
+        (0, net_1.track)('voto', { respuesta: going });
+        take(r);
+        setEdit(false);
+        (0, notice_1.notify)({ text: 'Tu voto quedó guardado' });
+    };
+    const close = async () => { setBusy(true); const r = await (0, group_1.closeGroup)(g.id, secret, win); setBusy(false); if ((0, net_1.failed)(r))
+        (0, notice_1.notify)({ text: r.error });
+    else {
+        touched.current = false;
+        take(r);
+        setEdit(false);
+        (0, net_1.track)('grupo_cerrado', { personas: g.votes.length });
+    } };
+    const openPlan = () => { const p = { ...plan, id: `grupo-${g.id}-${win.join('.').slice(0, 60)}` }; putPlan(p); router.push(`/plan/${p.id}`); };
+    const face = (v, i, s = 34) => react_1.default.createElement(react_native_1.View, { key: i, accessibilityLabel: v.name, style: { width: s, height: s, borderRadius: s / 2, backgroundColor: v.going === 'no' ? t.sub : TINT[i % TINT.length], borderWidth: 2, borderColor: t.card, alignItems: 'center', justifyContent: 'center', marginLeft: -7 } },
+        react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: "#FFFFFF", style: { fontSize: s * 0.42, lineHeight: s * 0.56, fontFamily: tokens_1.FONT.strong } }, (v.name[0] ?? '?').toUpperCase()));
+    return (react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg } },
+        react_1.default.createElement(kit_1.Header, { title: "Plan en grupo", onBack: () => router.back() }),
+        react_1.default.createElement(react_native_1.ScrollView, { style: { flex: 1 }, contentContainerStyle: { paddingBottom: 30, gap: 22 }, keyboardShouldPersistTaps: "handled" },
+            react_1.default.createElement(react_native_1.View, { style: { height: 250, marginHorizontal: 16, borderRadius: tokens_1.RADIUS.l, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: '#0B0D1C' } },
+                react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } },
+                    react_1.default.createElement(photo_1.Pic, { id: (0, cover_1.coverOf)(plan) })),
+                react_1.default.createElement(photo_1.Shade, { to: 0.92 }),
+                react_1.default.createElement(photo_1.Illus, { id: (0, cover_1.coverOf)(plan) }),
+                react_1.default.createElement(react_native_1.View, { style: { padding: 18, gap: 4 } },
+                    react_1.default.createElement(kit_1.T, { kind: "small", color: "#FECC06", style: { fontFamily: tokens_1.FONT.strong } }, g.host ? 'Tú invitas' : `${g.by} te invita`),
+                    react_1.default.createElement(deco_1.Title, { kind: "title", size: 29, color: "#FFFFFF" }, g.plan.title),
+                    react_1.default.createElement(kit_1.T, { color: "#E6E8F5" }, `${(0, format_1.capital)((0, format_1.longDate)(g.plan.date))}, ${(0, format_1.clock)(g.plan.start)}`))),
+            react_1.default.createElement(react_native_1.View, { style: { marginHorizontal: 20, ...(0, kit_1.card)(t), padding: 16, gap: 10 } },
+                react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', gap: 12 } },
+                    react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', paddingLeft: 7 } }, g.votes.slice(0, 7).map((v, i) => face(v, i))),
+                    react_1.default.createElement(kit_1.T, { kind: "label", style: { flex: 1 } }, `${yes === 1 ? '1 va' : `${yes} van`}${maybe ? `, ${maybe} quizá` : ''}`)),
+                react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.sub }, g.votes.map((v) => `${v.name}: ${(0, i18n_1.tr)(ANSWER.find(([k]) => k === v.going)[1]).toLowerCase()}`).join(', '))),
+            g.closed ? react_1.default.createElement(react_native_1.View, { style: { marginHorizontal: 20, backgroundColor: t.sun, borderRadius: tokens_1.RADIUS.m, padding: 16 } },
+                react_1.default.createElement(kit_1.T, { kind: "label", color: t.onSun }, "Votaci\u00F3n cerrada. Este es el plan final.")) : null,
+            edit ? react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, gap: 12 } },
+                react_1.default.createElement(deco_1.Title, { kind: "title", spark: true }, "\u00BFVas?"),
+                react_1.default.createElement(react_native_1.TextInput, { value: name, onChangeText: setName, maxLength: 24, accessibilityLabel: (0, i18n_1.tr)('Tu nombre'), placeholder: (0, i18n_1.tr)('Tu nombre'), placeholderTextColor: t.sub, style: { height: 54, borderRadius: tokens_1.RADIUS.m, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, paddingHorizontal: 16, fontFamily: tokens_1.FONT.body, fontSize: 17, color: t.ink } }),
+                react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 8 } }, ANSWER.map(([k, l]) => react_1.default.createElement(kit_1.Tap, { key: k, role: "radio", selected: going === k, label: l, onPress: () => { touched.current = true; setGoing(k); }, style: { flex: 1, minHeight: 52, borderRadius: tokens_1.RADIUS.pill, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: going === k ? t.primary : t.line, backgroundColor: going === k ? t.primary : t.card } },
+                    react_1.default.createElement(kit_1.T, { kind: "label", center: true, color: going === k ? t.onPrimary : t.ink, style: { fontFamily: tokens_1.FONT.strong } }, l))))) : null,
+            g.plan.stops.map((s, i) => {
+                const list = (0, group_1.tally)(g, i), mx = Math.max(1, ...list.map((x) => x.n)), opts = edit && picks[i] && !list.some((x) => x.id === picks[i]) ? [...list, { id: picks[i], n: 0 }] : list, shown = g.closed ? opts.filter((x) => x.id === win[i]) : opts;
+                return (react_1.default.createElement(react_native_1.View, { key: s.id + i, style: { paddingHorizontal: 20, gap: 10 } },
+                    react_1.default.createElement(kit_1.T, { kind: "head", heading: true }, s.fixed ? `Parada ${i + 1}: la función no se mueve` : edit ? `Parada ${i + 1}: elige una` : `Parada ${i + 1}`),
+                    shown.map(({ id: x, n }) => {
+                        const p = (0, catalog_1.placeById)(x), on = edit ? picks[i] === x : win[i] === x;
+                        return (react_1.default.createElement(react_native_1.View, { key: x, style: [(0, kit_1.card)(t), { flexDirection: 'row', overflow: 'hidden', borderRadius: tokens_1.RADIUS.m, borderWidth: 2, borderColor: on ? t.primary : 'transparent' }] },
+                            react_1.default.createElement(kit_1.Tap, { onPress: () => (edit && !s.fixed ? choose(i, x) : setSee(x)), ...(edit && !s.fixed ? { role: 'radio', selected: on } : {}), label: `${p.name}. ${n} votos`, style: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 } },
+                                react_1.default.createElement(react_native_1.View, { style: { width: 84, height: 92, backgroundColor: '#11142D' } },
+                                    react_1.default.createElement(photo_1.Pic, { id: x }),
+                                    react_1.default.createElement(photo_1.Illus, { id: x, short: true, style: { left: 4, top: 4 } })),
+                                react_1.default.createElement(react_native_1.View, { style: { flex: 1, minWidth: 0, gap: 3, paddingVertical: 8 } },
+                                    react_1.default.createElement(kit_1.T, { kind: "label", lines: 2, style: { fontFamily: tokens_1.FONT.strong } }, p.name),
+                                    react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub, lines: 1 }, (0, places_1.priceText)(p, request.foreign)),
+                                    react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
+                                        react_1.default.createElement(react_native_1.View, { style: { flex: 1, height: 6, borderRadius: 3, backgroundColor: t.line, overflow: 'hidden' } },
+                                            react_1.default.createElement(react_native_1.View, { style: { height: 6, width: `${(n / mx) * 100}%`, backgroundColor: on ? t.primary : t.sub } })),
+                                        react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, n === 1 ? '1 voto' : `${n} votos`)))),
+                            react_1.default.createElement(kit_1.Tap, { onPress: () => setSee(x), label: `${p.name}. ${(0, i18n_1.tr)('Ver detalles')}`, style: { width: 46, alignItems: 'center', justifyContent: 'center' } }, on ? react_1.default.createElement(kit_1.Icon, { name: "check", color: t.primary, size: 22 }) : react_1.default.createElement(kit_1.Icon, { name: "next", color: t.sub, size: 18 }))));
+                    }),
+                    edit && !s.fixed ? react_1.default.createElement(kit_1.Tap, { onPress: () => setSwap(i), label: "Proponer otro lugar", style: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 } },
+                        react_1.default.createElement(kit_1.Icon, { name: "plus", color: t.primary, size: 19 }),
+                        react_1.default.createElement(kit_1.T, { kind: "label", color: t.primary, style: { fontFamily: tokens_1.FONT.strong } }, "Proponer otro lugar")) : null));
+            }),
+            edit ? null : react_1.default.createElement(react_native_1.View, { style: { marginHorizontal: 20, ...(0, kit_1.card)(t), padding: 18, gap: 8 } },
+                react_1.default.createElement(kit_1.T, { kind: "head" }, g.closed ? 'Plan final' : 'Así va quedando'),
+                plan.stops.map((s) => react_1.default.createElement(react_native_1.View, { key: s.placeId, style: { flexDirection: 'row', gap: 10 } },
+                    react_1.default.createElement(kit_1.T, { kind: "label", raw: true, color: t.primary, style: { width: 92 } }, (0, format_1.clock)(s.start)),
+                    react_1.default.createElement(kit_1.T, { raw: true, style: { flex: 1 } }, (0, catalog_1.placeById)(s.placeId).name))),
+                react_1.default.createElement(kit_1.T, { color: t.sub }, `${(0, i18n_1.tr)(plan.total ? `Aprox. ${(0, format_1.money)(Math.round(plan.total / plan.request.people))} por persona` : 'Gratis')}, ${(0, i18n_1.tr)(catalog_1.ZONES[g.plan.zone].name)}`),
+                plan.issues.map((x) => react_1.default.createElement(kit_1.T, { key: x, kind: "small", color: t.warnInk }, x)),
+                react_1.default.createElement(kit_1.Btn, { title: "Abrir el plan con ruta", after: "arrow", onPress: openPlan }),
+                g.closed && !isSaved(plan.id) ? react_1.default.createElement(kit_1.Btn, { title: "Guardar en Mis planes", tone: "quiet", icon: "heart", onPress: () => toggleSaved(plan) }) : null),
+            react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, gap: 10 } },
+                !g.closed && !edit ? react_1.default.createElement(kit_1.Btn, { title: me ? 'Cambiar mi voto' : 'Votar', tone: "quiet", onPress: () => setEdit(true) }) : null,
+                edit ? null : react_1.default.createElement(react_1.default.Fragment, null,
+                    react_1.default.createElement(kit_1.Btn, { title: "Invitar por WhatsApp", icon: "share", tone: "quiet", onPress: () => (0, kit_1.open)((0, links_1.whatsappUrl)((0, Invite_1.inviteText)(g.plan.title, g.plan.date, g.id))) }),
+                    react_1.default.createElement(kit_1.Btn, { title: "Copiar enlace", tone: "quiet", onPress: () => void (0, copy_1.copyText)((0, group_1.groupLink)(g.id)).then((ok) => (0, notice_1.notify)({ text: ok ? 'Enlace copiado' : 'No se pudo copiar. Mantén presionado el enlace.' })) })),
+                g.host && !g.closed && !edit ? react_1.default.createElement(kit_1.Btn, { title: busy ? 'Cerrando' : 'Cerrar votación con lo que va ganando', tone: "sun", disabled: busy, onPress: () => void close() }) : null,
+                g.host || edit ? null : react_1.default.createElement(kit_1.Btn, { title: "Armar mi propio plan", tone: "sun", after: "arrow", onPress: () => { (0, net_1.track)('desde_grupo'); router.navigate('/crear'); } }),
+                react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Quien tenga el enlace ve los nombres y votos. Se borra solo a los 90 d\u00EDas."))),
+        edit ? react_1.default.createElement(react_native_1.View, { style: { padding: 12, paddingBottom: 18, paddingHorizontal: 20, borderTopWidth: 1, borderColor: t.line, backgroundColor: t.card } },
+            react_1.default.createElement(kit_1.Btn, { title: busy ? 'Enviando' : 'Enviar mi voto', disabled: busy || !name.trim(), onPress: () => void vote() })) : null,
+        react_1.default.createElement(kit_1.Sheet, { open: swap !== null, onClose: () => setSwap(null), title: "Proponer otro lugar" }, swap === null ? null : (0, engine_1.alternatives)(mine, swap).filter((a) => (0, catalog_1.hasPlace)(a.place.id) && !picks.includes(a.place.id)).map(({ place: p, plan: q }) => react_1.default.createElement(kit_1.Tap, { key: p.id, onPress: () => { choose(swap, p.id); setSwap(null); }, label: p.name, style: { flexDirection: 'row', alignItems: 'center', gap: 12 } },
+            react_1.default.createElement(react_native_1.View, { style: { width: 64, height: 64, borderRadius: 14, overflow: 'hidden', backgroundColor: '#11142D' } },
+                react_1.default.createElement(photo_1.Pic, { id: p.id })),
+            react_1.default.createElement(react_native_1.View, { style: { flex: 1, minWidth: 0 } },
+                react_1.default.createElement(kit_1.T, { kind: "label", lines: 1 }, p.name),
+                react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub, lines: 2 }, q.issues[0] ?? p.blurb))))),
+        react_1.default.createElement(places_1.PlaceSheet, { id: see, onClose: () => setSee(null) })));
+}
+
+},
 "apps/mobile/src/ui/Menu.js":(module,exports,require)=>{"use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -25398,6 +26669,7 @@ const i18n_1 = require("apps/mobile/src/core/i18n.js");
 const tokens_1 = require("apps/mobile/src/design/tokens.js");
 const notice_1 = require("apps/mobile/src/state/notice.js");
 const store_1 = require("apps/mobile/src/state/store.js");
+const net_1 = require("apps/mobile/src/core/net.js");
 const kit_1 = require("apps/mobile/src/ui/kit.js");
 /** Todo lo que hay en la app, a un toque y con su cuenta. Se abre desde cualquier pantalla. */
 function Menu() {
@@ -25413,6 +26685,12 @@ function Menu() {
             react_1.default.createElement(kit_1.T, { kind: "label" }, a),
             react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub, lines: 1 }, b)),
         react_1.default.createElement(kit_1.Icon, { name: "next", size: 18, color: t.sub })));
+    const out = (icon, a, b, url) => react_1.default.createElement(kit_1.Tap, { key: url, onPress: () => (0, kit_1.open)(url), label: `${(0, i18n_1.tr)(a)}. ${(0, i18n_1.tr)(b)}`, style: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingHorizontal: 14, borderBottomWidth: 1, borderColor: t.line } },
+        react_1.default.createElement(kit_1.Icon, { name: icon, color: t.primary, size: 23 }),
+        react_1.default.createElement(react_native_1.View, { style: { flex: 1, minWidth: 0 } },
+            react_1.default.createElement(kit_1.T, { kind: "label" }, a),
+            react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub, lines: 1 }, b)),
+        react_1.default.createElement(kit_1.Icon, { name: "out", size: 17, color: t.sub }));
     const big = (icon, n, a, to, tab, bg, fg) => (react_1.default.createElement(kit_1.Tap, { onPress: () => go(to, tab), label: `${(0, i18n_1.tr)(a)}: ${n}`, style: { flex: 1, minWidth: 0, borderRadius: tokens_1.RADIUS.m, padding: 14, gap: 6, backgroundColor: bg } },
         react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' } },
             react_1.default.createElement(kit_1.Icon, { name: icon, color: fg }),
@@ -25426,6 +26704,7 @@ function Menu() {
             big('ticket', saved.length, 'Planes guardados', '/planes', true, t.primary, t.onPrimary),
             big('heart', favs.length, 'Lugares favoritos', '/planes?tab=favoritos', false, t.sun, t.onSun)),
         group('Encontrar qué hacer', react_1.default.createElement(react_1.default.Fragment, null,
+            row('star', 'Tu fin de semana', 'Tres planes según el clima y tus gustos', '/finde'),
             row('gift', 'Actividades gratis', `${activities_1.ACTIVITIES.length} ideas con paso a paso`, '/actividades'),
             row('route', 'Catálogo de planes', `${(0, format_1.thousands)(feedTotal_1.FEED_TOTAL.all)} combinaciones posibles`, '/catalogo'),
             row('spark', 'Experiencias', `${experiences_1.EXPERIENCES.length} recorridos listos`, '/experiencias'),
@@ -25439,7 +26718,9 @@ function Menu() {
         group('Lo tuyo', react_1.default.createElement(react_1.default.Fragment, null,
             row('user', 'Perfil y ajustes', 'Idioma, colores, gustos y retrato', '/perfil', true),
             row('list', 'Herramientas', 'Ruleta, votación, cuenta y lista', '/herramientas'),
-            row('home', 'Inicio', 'Volver a la portada', '/inicio', true)))));
+            row('home', 'Inicio', 'Volver a la portada', '/inicio', true),
+            out('bill', 'Para negocios', 'Aparece en Qué plan?', `${net_1.SITE}/negocios`),
+            out('lock', 'Privacidad', 'Qué guardamos y qué no', `${net_1.SITE}/privacidad`)))));
 }
 /** Aviso con salida directa: «Guardado. Ver mis planes». */
 function Notices() {

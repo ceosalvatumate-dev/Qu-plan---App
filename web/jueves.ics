@@ -1,0 +1,21 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Que plan//Fin de semana//ES
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:fin-de-semana@queplan-app.vercel.app
+DTSTAMP:20270101T000000Z
+DTSTART;TZID=America/Mexico_City:20270107T180000
+DURATION:PT15M
+RRULE:FREQ=WEEKLY;BYDAY=TH
+SUMMARY:Qué plan? Tu fin de semana
+URL:https://queplan-app.vercel.app/#/finde
+DESCRIPTION:Tres planes nuevos para este fin: https://queplan-app.vercel.app/#/finde
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Qué plan? Tu fin de semana
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+END:VCALENDAR
