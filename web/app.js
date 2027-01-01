@@ -26487,6 +26487,8 @@ function GroupScreen() {
         setG(x);
         setErr('');
         const me = x.votes.find((v) => v.me);
+        if (x.closed)
+            touched.current = false;
         if (!touched.current) {
             setPicks(me ? me.picks : x.plan.stops.map((s) => s.id));
             setGoing(me ? me.going : null);
@@ -26608,7 +26610,7 @@ function GroupScreen() {
                 react_1.default.createElement(kit_1.Btn, { title: "Abrir el plan con ruta", after: "arrow", onPress: openPlan }),
                 g.closed && !isSaved(plan.id) ? react_1.default.createElement(kit_1.Btn, { title: "Guardar en Mis planes", tone: "quiet", icon: "heart", onPress: () => toggleSaved(plan) }) : null),
             react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, gap: 10 } },
-                !g.closed && !edit ? react_1.default.createElement(kit_1.Btn, { title: me ? 'Cambiar mi voto' : 'Votar', tone: "quiet", onPress: () => setEdit(true) }) : null,
+                !g.closed && !edit ? react_1.default.createElement(kit_1.Btn, { title: me ? 'Cambiar mi voto' : 'Votar', tone: "quiet", onPress: () => { touched.current = true; setEdit(true); } }) : null,
                 edit ? null : react_1.default.createElement(react_1.default.Fragment, null,
                     react_1.default.createElement(kit_1.Btn, { title: "Invitar por WhatsApp", icon: "share", tone: "quiet", onPress: () => (0, kit_1.open)((0, links_1.whatsappUrl)((0, Invite_1.inviteText)(g.plan.title, g.plan.date, g.id))) }),
                     react_1.default.createElement(kit_1.Btn, { title: "Copiar enlace", tone: "quiet", onPress: () => void (0, copy_1.copyText)((0, group_1.groupLink)(g.id)).then((ok) => (0, notice_1.notify)({ text: ok ? 'Enlace copiado' : 'No se pudo copiar. Mantén presionado el enlace.' })) })),
