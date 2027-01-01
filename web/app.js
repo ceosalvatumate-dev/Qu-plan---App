@@ -17209,13 +17209,13 @@ function Pressable(p) {
 }
 function ScrollView(p) {
   const c = css(p.contentContainerStyle);
-  return h('div', { className: 'sv ' + (p.horizontal ? 'hz' : 'vt'), style: css(p.style) }, h('div', { className: 'v', style: { ...(p.horizontal ? { flexDirection: 'row', minWidth: 'max-content' } : {}), ...c } }, p.children));
+  return h('div', { className: 'sv ' + (p.horizontal ? 'hz' : 'vt') + (p.snapToInterval ? ' snap' : ''), style: css(p.style) }, h('div', { className: 'v', style: { ...(p.horizontal ? { flexDirection: 'row', minWidth: 'max-content' } : {}), ...c } }, p.children));
 }
 function TextInput(p) {
   const common = { className: 'in', value: p.value, maxLength: p.maxLength, placeholder: p.placeholder, 'aria-label': p.accessibilityLabel, inputMode: p.inputMode, onChange: (e) => p.onChangeText?.(e.target.value), onKeyDown: p.onSubmitEditing ? (e) => { if (e.key === 'Enter') p.onSubmitEditing(); } : undefined, style: { ...css(p.style), '--ph': p.placeholderTextColor } };
   return p.multiline ? h('textarea', { rows: 2, ...common }) : h('input', { type: 'text', ...common });
 }
-const Image = (p) => h('img', { src: typeof p.source === 'string' ? p.source : p.source?.uri, alt: p.accessibilityLabel || '', draggable: false, className: 'im', style: { ...css(p.style), objectFit: p.resizeMode || 'cover', ...(p.blurRadius !== undefined ? { filter: `blur(${p.blurRadius}px)`, transition: 'filter .8s, transform .8s' } : {}) } });
+const Image = (p) => h('img', { src: typeof p.source === 'string' ? p.source : p.source?.uri, alt: p.accessibilityLabel || '', draggable: false, loading: 'lazy', decoding: 'async', className: 'im', style: { ...css(p.style), objectFit: p.resizeMode || 'cover', ...(p.blurRadius !== undefined ? { filter: `blur(${p.blurRadius}px)`, transition: 'filter .8s, transform .8s' } : {}) } });
 // Un ancla real respeta los bloqueadores de ventanas y abre la app de Maps en el teléfono.
 const Linking = { async openURL(u) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; document.body.appendChild(a); a.click(); a.remove(); } };
 function Modal(p) {
@@ -17264,16 +17264,29 @@ svg.LinearGradient = tag('linearGradient');
 // --- Video, haptics, áreas seguras, almacenamiento
 const useVideoPlayer = (src, setup) => { const r = React.useRef(null); if (!r.current) { r.current = { src, play() {} }; setup(r.current); } return r.current; };
 const VideoView = ({ player, style, contentFit }) => h('video', { src: player.src, autoPlay: true, loop: player.loop, muted: true, playsInline: true, ref: (e) => { if (e) { e.muted = true; e.play?.().catch(() => {}); } }, style: { ...css(style), objectFit: contentFit } });
+const edge = (side) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;visibility:hidden;height:env(safe-area-inset-${side},0px)`; document.body.appendChild(d); const n = d.offsetHeight; d.remove(); return n; };
+const Insets = React.createContext({ top: Math.max(8, edge('top')), bottom: Math.max(4, edge('bottom') * 0.6), left: 0, right: 0 });
 const mem = {};
 const AsyncStorage = { getItem: async (k) => { try { return localStorage.getItem(k); } catch { return mem[k] ?? null; } }, setItem: async (k, v) => { try { localStorage.setItem(k, v); } catch { mem[k] = v; } }, removeItem: async (k) => { delete mem[k]; try { localStorage.removeItem(k); } catch {} } };
 
 // --- Navegación: pila simple con las mismas rutas que app/
-const nav = { stack: ['/'], l: new Set() };
+const nav = { stack: ['/'], l: new Set(), scroll: {}, back: false };
 const TABS = ['inicio', 'explorar', 'crear', 'planes', 'perfil'];
-const go = (s) => { nav.stack = s; nav.l.forEach((f) => f()); };
+const keepScroll = () => { const el = document.querySelector('.scr .vt'); if (el) nav.scroll[nav.stack.at(-1)] = el.scrollTop; };
+const paint = (s, back) => { nav.stack = s; nav.back = back; nav.l.forEach((f) => f()); };
+// Cada pantalla queda en el historial: el botón y el gesto de regresar del teléfono funcionan dentro de la app.
+let hist = true;
+const mark = (s, how) => { if (!hist) return; try { history[how]({ s }, '', '#' + s.at(-1)); } catch { hist = false; } };
+const go = (s, how = 'pushState') => { keepScroll(); mark(s, how); paint(s, false); };
+try {
+  const at = decodeURIComponent(location.hash.slice(1)), onboarded = JSON.parse(localStorage.getItem('queplan/v1') || '{}').onboarded;
+  if (onboarded || (at && at !== '/')) { nav.stack = ['/inicio']; mark(nav.stack, 'replaceState'); if (/^\/\w/.test(at) && at !== '/inicio') { nav.stack = TABS.includes(at.slice(1)) ? [at] : ['/inicio', at]; mark(nav.stack, 'pushState'); } } else mark(nav.stack, 'replaceState');
+} catch { /* sin historial ni almacenamiento: la app funciona igual */ }
+addEventListener('popstate', (e) => { keepScroll(); paint(e.state?.s ?? ['/inicio'], true); });
 const router = {
-  push: (p) => go([...nav.stack, p]), replace: (p) => go([...nav.stack.slice(0, -1), p]), back: () => go(nav.stack.length > 1 ? nav.stack.slice(0, -1) : ['/inicio']),
-  navigate: (p) => go(TABS.includes(p.slice(1)) ? [p] : [...nav.stack, p]),
+  push: (p) => go([...nav.stack, p]), replace: (p) => go([...nav.stack.slice(0, -1), p], 'replaceState'),
+  back: () => { if (nav.stack.length < 2) go(['/inicio']); else if (hist) history.back(); else { keepScroll(); paint(nav.stack.slice(0, -1), true); } },
+  navigate: (p) => go(TABS.includes(p.slice(1).split('?')[0]) ? [p] : [...nav.stack, p]),
 };
 const useRoute = () => { const [, t] = React.useReducer((n) => n + 1, 0); React.useEffect(() => { nav.l.add(t); return () => nav.l.delete(t); }, []); return nav.stack.at(-1); };
 const useLocalSearchParams = () => { const ref = React.useRef(nav.stack.at(-1)).current, [path, q] = ref.split('?'); return { id: path.split('/')[2], ...Object.fromEntries(new URLSearchParams(q || '')) }; };
@@ -17281,10 +17294,10 @@ const useLocalSearchParams = () => { const ref = React.useRef(nav.stack.at(-1)).
 module.exports = {
   'react-native': { Linking, View, Text, Pressable, ScrollView, TextInput, Image, Modal, Animated, Easing, AccessibilityInfo, Share, useWindowDimensions, Platform: { OS: 'web' } },
   'react-native-svg': svg, 'expo-video': { useVideoPlayer, VideoView }, 'expo-haptics': { selectionAsync: async () => {} },
-  'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 8, bottom: 6, left: 0, right: 0 }) },
+  'react-native-safe-area-context': { SafeAreaInsetsContext: Insets, useSafeAreaInsets: () => React.useContext(Insets) },
   '@react-native-async-storage/async-storage': { __esModule: true, default: AsyncStorage },
   'expo-location': { Accuracy: { Balanced: 3 }, requestForegroundPermissionsAsync: async () => ({ status: navigator.geolocation ? 'granted' : 'denied' }), getCurrentPositionAsync: () => new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { timeout: 10000 })) },
-  'expo-router': { useRouter: () => router, useLocalSearchParams }, '@nav': { nav, router, useRoute, TABS },
+  'expo-router': { usePathname: () => useRoute().split('?')[0], useRouter: () => router, useLocalSearchParams }, '@nav': { nav, router, useRoute, TABS },
 };
 
 },
@@ -17325,6 +17338,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 const react_1 = __importStar(require("react"));
 const client_1 = require("react-dom/client");
+const react_native_safe_area_context_1 = require("react-native-safe-area-context");
 // @ts-ignore módulo virtual de la vista previa
 const _nav_1 = require("@nav");
 const Agenda_1 = require("apps/mobile/src/screens/Agenda.js");
@@ -17346,17 +17360,31 @@ const Tastes_1 = require("apps/mobile/src/screens/Tastes.js");
 const Welcome_1 = require("apps/mobile/src/screens/Welcome.js");
 const store_1 = require("apps/mobile/src/state/store.js");
 const TabBar_1 = require("apps/mobile/src/ui/TabBar.js");
-const SCREENS = { '': Welcome_1.Welcome, gustos: Tastes_1.Tastes, inicio: Home_1.Home, explorar: Explore_1.Explore, crear: Create_1.Create, planes: Plans_1.Plans, perfil: Profile_1.Profile, resultados: Results_1.Results, sorpresa: Surprise_1.Surprise, agenda: Agenda_1.Agenda, experiencias: Experiences_1.Experiences, herramientas: Tools_1.Tools, herramienta: Tools_1.Tool, cuentame: Tell_1.Tell, armar: Builder_1.Builder, plan: PlanDetail_1.PlanDetail };
+const Menu_1 = require("apps/mobile/src/ui/Menu.js");
+const Activities_1 = require("apps/mobile/src/screens/Activities.js");
+const Catalog_1 = require("apps/mobile/src/screens/Catalog.js");
+const SCREENS = { '': Welcome_1.Welcome, gustos: Tastes_1.Tastes, inicio: Home_1.Home, explorar: Explore_1.Explore, crear: Create_1.Create, planes: Plans_1.Plans, perfil: Profile_1.Profile, resultados: Results_1.Results, sorpresa: Surprise_1.Surprise, agenda: Agenda_1.Agenda, experiencias: Experiences_1.Experiences, herramientas: Tools_1.Tools, herramienta: Tools_1.Tool, cuentame: Tell_1.Tell, armar: Builder_1.Builder, plan: PlanDetail_1.PlanDetail, actividades: Activities_1.Activities, actividad: Activities_1.ActivityDetail, catalogo: Catalog_1.Catalog };
 function App() {
     const route = (0, _nav_1.useRoute)(), name = route.split('?')[0].split('/')[1] ?? '', S = SCREENS[name] ?? Home_1.Home, { ready } = (0, store_1.useStore)();
     const [toast, setToast] = (0, react_1.useState)('');
     (0, react_1.useEffect)(() => { const f = (e) => { setToast(e.detail); setTimeout(() => setToast(''), 4200); }; window.addEventListener('qp-toast', f); return () => window.removeEventListener('qp-toast', f); }, []);
+    const inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)(), [typing, setTyping] = (0, react_1.useState)(false), bar = (0, TabBar_1.hasBar)(name);
+    // Con el teclado abierto el menú se guarda para no tapar lo que se escribe.
+    (0, react_1.useEffect)(() => { const is = (e) => /^(INPUT|TEXTAREA)$/.test(e.target.tagName), on = (e) => { if (is(e) && matchMedia('(pointer:coarse)').matches)
+        setTyping(true); }, off = () => setTyping(false); addEventListener('focusin', on); addEventListener('focusout', off); return () => { removeEventListener('focusin', on); removeEventListener('focusout', off); }; }, []);
+    // Al regresar, cada lista vuelve a donde estaba.
+    (0, react_1.useEffect)(() => { if (!_nav_1.nav.back)
+        return; const y = _nav_1.nav.scroll[route] ?? 0, el = document.querySelector('.scr .vt'); if (el)
+        el.scrollTop = y; }, [route, ready]);
     if (!ready)
         return null;
     return react_1.default.createElement(react_1.default.Fragment, null,
-        react_1.default.createElement("div", { className: "v scr", key: route },
-            react_1.default.createElement(S, null)),
-        _nav_1.TABS.includes(name) ? react_1.default.createElement(TabBar_1.TabBar, { active: name, onGo: (n) => _nav_1.router.navigate('/' + n) }) : null,
+        react_1.default.createElement(react_native_safe_area_context_1.SafeAreaInsetsContext.Provider, { value: { ...inset, bottom: bar ? 0 : inset.bottom } },
+            react_1.default.createElement("div", { className: "v scr", key: route },
+                react_1.default.createElement(S, null))),
+        bar && !typing ? react_1.default.createElement(TabBar_1.TabBar, { screen: name, onGo: (n) => _nav_1.router.navigate('/' + n) }) : null,
+        react_1.default.createElement(Menu_1.Notices, null),
+        react_1.default.createElement(Menu_1.Menu, null),
         toast ? react_1.default.createElement("div", { className: "toast", role: "status" }, toast) : null,
         react_1.default.createElement(LogoShow_1.Curtain, null));
 }
@@ -17412,16 +17440,18 @@ const format_1 = require("apps/mobile/src/core/format.js");
 const store_1 = require("apps/mobile/src/state/store.js");
 const events_2 = require("apps/mobile/src/ui/events.js");
 const kit_1 = require("apps/mobile/src/ui/kit.js");
-const FILTERS = [['todo', 'Todo'], ['mio', 'Para ti'], ['concierto', 'Conciertos'], ['teatro', 'Teatro'], ['lucha', 'Lucha libre'], ['gratis', 'Gratis']];
+const FILTERS = [['todo', 'Todo'], ['mio', 'Para ti'], ['concierto', 'Conciertos'], ['teatro', 'Teatro'], ['gratis', 'Gratis'], ['cine', 'Cine'], ['feria', 'Ferias'], ['expo', 'Exposiciones'], ['lucha', 'Lucha libre']];
 /** Agenda por día: conciertos, teatro y actividades gratuitas con fecha real. */
 function Agenda() {
     const { t, taste } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)();
     const [f, setF] = (0, react_1.useState)(taste.genres.length || taste.artists.length ? 'mio' : 'todo'), [sel, setSel] = (0, react_1.useState)(null), [edit, setEdit] = (0, react_1.useState)(false), [more, setMore] = (0, react_1.useState)(14);
-    const list = events_1.EVENTS.filter((e) => f === 'todo' || (f === 'mio' ? (0, events_1.match)(e, taste) > 0 : e.kind === f));
+    const list = events_1.EVENTS.filter((e) => f === 'todo' || (f === 'mio' ? (0, events_1.match)(e, taste) > 0 : f === 'gratis' ? e.price === 0 : e.kind === f));
     const days = new Map();
+    const season = list.filter((e) => (0, events_1.isSeason)(e) && (0, events_1.nextDates)(e).length);
     for (const e of list)
-        for (const d of (0, events_1.nextDates)(e))
-            days.set(d, [...(days.get(d) ?? []), e]);
+        if (!(0, events_1.isSeason)(e))
+            for (const d of (0, events_1.nextDates)(e))
+                days.set(d, [...(days.get(d) ?? []), e]);
     const keys = [...days.keys()].sort();
     return (react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg } },
         react_1.default.createElement(kit_1.Header, { title: "Agenda", onBack: () => router.back() }),
@@ -17432,12 +17462,16 @@ function Agenda() {
             react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { paddingHorizontal: 20, gap: 8 } }, FILTERS.map(([k, l]) => react_1.default.createElement(kit_1.Pill, { key: k, title: l, on: f === k, onPress: () => { setF(k); setMore(14); } }))),
             f === 'mio' ? react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20 } },
                 react_1.default.createElement(kit_1.Btn, { title: keys.length ? 'Cambiar mi música' : 'Elegir mi música', icon: "music", tone: keys.length ? 'quiet' : 'primary', onPress: () => setEdit(true) })) : null,
+            season.length ? react_1.default.createElement(react_native_1.View, { style: { gap: 12 } },
+                react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20 } },
+                    react_1.default.createElement(kit_1.T, { kind: "head", heading: true }, "Abierto varios d\u00EDas")),
+                react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { paddingHorizontal: 20, gap: 12 } }, season.map((e) => react_1.default.createElement(events_2.EventCard, { key: e.id, e: e, date: (0, events_1.nextDates)(e)[0], onPress: () => setSel({ id: e.id, date: (0, events_1.nextDates)(e)[0] }) })))) : null,
             keys.slice(0, more).map((d) => (react_1.default.createElement(react_native_1.View, { key: d, style: { paddingHorizontal: 20, gap: 10 } },
                 react_1.default.createElement(kit_1.T, { kind: "head", heading: true }, (0, format_1.capital)((0, format_1.longDate)(d))),
                 [...(days.get(d) ?? [])].sort((a, b) => (0, events_1.match)(b, taste) - (0, events_1.match)(a, taste) || (a.dates[d]?.[0] ?? 2000) - (b.dates[d]?.[0] ?? 2000)).map((e) => react_1.default.createElement(events_2.EventCard, { key: e.id, wide: true, e: e, date: d, onPress: () => setSel({ id: e.id, date: d }) }))))),
             keys.length > more ? react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20 } },
                 react_1.default.createElement(kit_1.Btn, { title: "Ver m\u00E1s fechas", tone: "quiet", onPress: () => setMore(more + 14) })) : null,
-            keys.length ? null : react_1.default.createElement(kit_1.T, { color: t.sub, style: { paddingHorizontal: 20 } }, f === 'mio' ? 'Elige tus estilos o escribe a tus artistas y aquí aparece lo que te toca.' : 'No hay más fechas publicadas.')),
+            keys.length || season.length ? null : react_1.default.createElement(kit_1.T, { color: t.sub, style: { paddingHorizontal: 20 } }, f === 'mio' ? 'Elige tus estilos o escribe a tus artistas y aquí aparece lo que te toca.' : 'No hay más fechas publicadas.')),
         react_1.default.createElement(events_2.EventSheet, { id: sel?.id ?? null, date: sel?.date, onClose: () => setSel(null) }),
         react_1.default.createElement(kit_1.Sheet, { open: edit, onClose: () => setEdit(false), title: "Tu m\u00FAsica" },
             react_1.default.createElement(events_2.MusicPick, null),
@@ -17846,6 +17880,7 @@ const catalog_1 = require("apps/mobile/src/core/catalog.js");
 const i18n_1 = require("apps/mobile/src/core/i18n.js");
 require("apps/mobile/src/core/dictionary.js");
 const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const notice_1 = require("apps/mobile/src/state/notice.js");
 const location_1 = require("apps/mobile/src/state/location.js");
 const storage_1 = require("apps/mobile/src/state/storage.js");
 const Ctx = (0, react_1.createContext)(null);
@@ -17918,8 +17953,9 @@ function StoreProvider({ children }) {
         finishOnboarding: () => setState((s) => ({ ...s, onboarded: true })),
         findPlan: (id) => drafts[id] ?? state.saved.find((p) => p.id === id) ?? result.plans.find((p) => p.id === id),
         isSaved: (id) => state.saved.some((p) => p.id === id),
-        toggleSaved: (p) => setState((s) => ({ ...s, saved: s.saved.some((x) => x.id === p.id) ? s.saved.filter((x) => x.id !== p.id) : [p, ...s.saved] })),
-        toggleFav: (id) => setState((s) => ({ ...s, favs: s.favs.includes(id) ? s.favs.filter((x) => x !== id) : [id, ...s.favs] })),
+        toggleSaved: (p) => { const had = state.saved.some((x) => x.id === p.id); (0, notice_1.notify)(had ? { text: 'Lo quitamos de Mis planes' } : { text: 'Guardado en Mis planes', go: '/planes', label: 'Ver mis planes' }); setState((s) => ({ ...s, saved: s.saved.some((x) => x.id === p.id) ? s.saved.filter((x) => x.id !== p.id) : [p, ...s.saved] })); },
+        toggleFav: (id) => { if (!state.favs.includes(id))
+            (0, notice_1.notify)({ text: 'Guardado en Favoritos', go: '/planes?tab=favoritos', label: 'Ver' }); setState((s) => ({ ...s, favs: s.favs.includes(id) ? s.favs.filter((x) => x !== id) : [id, ...s.favs] })); },
         toggleDare: (id) => setState((s) => ({ ...s, dares: s.dares.includes(id) ? s.dares.filter((x) => x !== id) : [...s.dares, id] })),
         toggleCheck: (id) => setState((s) => ({ ...s, checks: s.checks.includes(id) ? s.checks.filter((x) => x !== id) : [...s.checks, id] })),
         clearChecks: () => setState((s) => ({ ...s, checks: [] })),
@@ -18276,7 +18312,7 @@ function reflow(plan, stops, request = plan.request) {
     const out = stops.map((s) => {
         const p = (0, catalog_1.placeById)(s.placeId), l = leg(at, p, request);
         const h = hoursOn(p, request.date) ?? [p.open, p.close];
-        const arrive = t + l.legMins, start = Math.max(arrive, h[0]), end = start + p.mins;
+        const arrive = t + l.legMins, start = Math.max(arrive, h[0]), end = start + (s.mins ?? p.mins);
         if (start - arrive > (p.event ? 50 : MAX_WAIT))
             issues.push(`${p.name} abre más tarde: esperarías ${Math.round(start - arrive)} min.`);
         if (end > h[1])
@@ -18288,7 +18324,7 @@ function reflow(plan, stops, request = plan.request) {
             issues.push(`${p.name}: ${why.toLowerCase()}.`);
         at = p;
         t = end;
-        return { placeId: p.id, locked: s.locked, start, end, ...l };
+        return { placeId: p.id, locked: s.locked, start, end, ...(s.mins ? { mins: s.mins } : {}), ...l };
     });
     const next = finish(out, request, plan.variant, plan.score);
     const over = next.total - groupBudget(request), late = next.end - (request.start + request.minutes);
@@ -18357,6 +18393,7 @@ function defaultRequest(now = new Date()) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.hasPlace = exports.LIVE_CATEGORIES = exports.PLACES = exports.CATEGORY_COVER = exports.CATEGORIES = exports.ZONES = exports.CHECKED_ON = void 0;
 exports.placeById = placeById;
+const catalogFree_1 = require("apps/mobile/src/core/catalogFree.js");
 const catalogMore_1 = require("apps/mobile/src/core/catalogMore.js");
 const events_1 = require("apps/mobile/src/core/events.js");
 /**
@@ -18504,7 +18541,7 @@ const ROWS = {
 };
 const TAGS = { r: 'romantico', f: 'foto', t: 'tranquilo', d: 'divertido', s: 'solemne' };
 const mins = ([a, b]) => [a * 60, b * 60];
-exports.PLACES = Object.entries({ ...ROWS, ...Object.fromEntries(Object.entries(catalogMore_1.MORE).map(([id, { en: _en, fr: _fr, ...r }]) => [id, r])) }).map(([id, { fl, h, week, ...r }]) => ({
+exports.PLACES = Object.entries({ ...ROWS, ...Object.fromEntries(Object.entries({ ...catalogMore_1.MORE, ...catalogFree_1.FREE_MORE }).map(([id, { en: _en, fr: _fr, ...r }]) => [id, r])) }).map(([id, { fl, h, week, ...r }]) => ({
     also: [], closedDays: [], freeSunday: false, closedHolidays: false, quality: 0.85, hoursKind: 'publicado', priceKind: 'publicado', priceNote: '', sources: [], press: null, checkedOn: exports.CHECKED_ON, ...r, id,
     open: mins(h)[0], close: mins(h)[1],
     week: Object.fromEntries(Object.entries(week ?? {}).map(([d, x]) => [d, mins(x)])),
@@ -18522,6 +18559,77 @@ function placeById(id) {
         throw new Error(`Lugar desconocido: ${id}`);
     return p;
 }
+
+},
+"apps/mobile/src/core/catalogFree.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.FREE_MORE = void 0;
+/** Ampliación v0.7: lugares gratuitos o muy baratos. Misma regla: horario con fuente, o «confirmar». */
+const F = {
+    centro: { who: 'Tus Buenas Noticias, museos gratis del Centro', url: 'https://www.tusbuenasnoticias.com/noticias/turismo/2026/02/25/57257-5-museos-gratuitos-y-bonitos-en-el-centro-historico-de-cdmx' },
+    inah: { who: 'INAH, Lugares', url: 'https://lugares.inah.gob.mx/en/node/5895' },
+    cce: { who: 'Centro Cultural de España en México', url: 'https://ccemx.aecid.es/' },
+    timeout: { who: 'Time Out México, museos gratis', url: 'https://www.timeoutmexico.mx/ciudad-de-mexico/arte/museos-gratis-por-dia-en-la-ciudad-de-mexico' },
+    baile: { who: 'Chilango, baile gratis en CDMX', url: 'https://www.chilango.com/que-hacer/baile-gratis-en-cdmx-lugares/' },
+    planes: { who: 'Chilango, planes gratis 2026', url: 'https://www.chilango.com/que-hacer/10-planes-gratis-cdmx-2026/' },
+    excel: { who: 'Excélsior, museos gratis por alcaldía', url: 'https://www.excelsior.com.mx/funcion/museos-gratis-todos-los-dias-cdmx-donde-ir-alcaldia/1646615' },
+    picnic: { who: 'Time Out México, lugares para picnic', url: 'https://www.timeoutmexico.mx/ciudad-de-mexico/que-hacer/lugares-para-hacer-picnic-en-la-ciudad-de-mexico' },
+    chilpic: { who: 'Chilango, lugares para picnic', url: 'https://www.chilango.com/que-hacer/parques/lugares-picnic-cdmx-naturaleza-acostarte-pasto-tu-yo-piensalo/' },
+    cine: { who: 'Cineteca Nacional', url: 'https://www.cinetecanacional.net/' },
+    food: { who: 'Food and Pleasure, museos gratis', url: 'https://foodandpleasure.com/museos-gratis-en-cdmx/' },
+    cdmx: { who: 'Gobierno de la CDMX, museos', url: 'https://mexicocity.cdmx.gob.mx/category/museums/?lang=es' },
+};
+/** [nombre, zona, lat, lng, minutos, horario, marcas, dirección] + [descripción, consejo] en tres idiomas. */
+const f = (name, cat, zone, lat, lng, mins, h, fl, address, es, en, fr, src = [], x = {}) => ({ name, cat, zone, lat, lng, price: 0, mins, h, fl, address, blurb: es[0], tip: es[1], en, fr, quality: 0.86, priceNote: cat === 'parque' || cat === 'aventura' ? 'Espacio público.' : '', hoursKind: 'confirmar', sources: src, ...x });
+const pub = { hoursKind: 'publicado' };
+exports.FREE_MORE = {
+    // --- Museos y cultura
+    muralismo: f('Museo Vivo del Muralismo', 'cultura', 'centro', 19.4363, -99.1311, 90, [10, 18], 'kft', 'República de Argentina 28, Centro Histórico', ['Los patios de la SEP cubiertos de murales de Diego Rivera, abiertos a todo el mundo.', 'Sube a los tres pisos: cada uno cuenta una historia distinta.'], ['The Education Ministry’s courtyards, covered in Diego Rivera murals and open to everyone.', 'Go up all three floors: each tells a different story.'], ['Les patios du ministère de l’Éducation, couverts de fresques de Diego Rivera et ouverts à tous.', 'Montez aux trois étages : chacun raconte une histoire différente.'], [F.centro], { ...pub, closedDays: [2], quality: 0.96 }),
+    iturbide: f('Palacio de Iturbide', 'cultura', 'centro', 19.4334, -99.1388, 45, [10, 19], 'kft', 'Francisco I. Madero 17, Centro Histórico', ['Un palacio barroco de 1785 con patio de columnas altísimas y exposiciones sin costo.', 'Está a mitad de Madero: entra aunque solo tengas veinte minutos.'], ['A 1785 baroque palace with a soaring columned courtyard and free exhibitions.', 'It’s halfway down Madero street: step in even if you only have twenty minutes.'], ['Un palais baroque de 1785, avec une cour aux colonnes vertigineuses et des expositions gratuites.', 'À mi-chemin de la rue Madero : entrez même pour vingt minutes.'], [F.centro], { ...pub, quality: 0.93 }),
+    banxico: f('Museo Banco de México', 'cultura', 'centro', 19.4349, -99.1401, 60, [11, 17], 'kd', 'Av. 5 de Mayo 2, Centro Histórico', ['El edificio del banco central por dentro: bóveda, salas interactivas e historia del dinero.', 'Algunas áreas piden reservar en línea: hazlo antes de ir.'], ['Inside the central bank: a vault, interactive rooms and the story of money.', 'Some areas need an online booking: do it before you go.'], ['L’intérieur de la banque centrale : chambre forte, salles interactives et histoire de l’argent.', 'Certaines zones demandent une réservation en ligne : faites-la avant.'], [F.centro], { ...pub, closedDays: [1], quality: 0.89 }),
+    postal: f('Palacio Postal', 'cultura', 'centro', 19.4357, -99.1405, 35, [10, 17], 'kft', 'Tacuba 1, Centro Histórico', ['Escaleras de bronce dorado en una oficina de correos de 1907 que sigue funcionando.', 'Manda una postal desde ahí: es el recuerdo más barato de la ciudad.'], ['Gilded bronze staircases in a 1907 post office that still works.', 'Mail a postcard from here: it’s the cheapest souvenir in town.'], ['Des escaliers de bronze doré dans un bureau de poste de 1907 toujours en service.', 'Envoyez une carte postale d’ici : c’est le souvenir le moins cher de la ville.'], [F.centro], { ...pub, closedDays: [1], quality: 0.94 }),
+    culturasmundo: f('Museo de las Culturas del Mundo', 'cultura', 'centro', 19.4331, -99.1307, 60, [10, 18], 'kt', 'Moneda 13, Centro Histórico', ['Objetos de África, Asia, Oceanía y Europa en la antigua Casa de Moneda.', 'En el vestíbulo hay un mural de Rufino Tamayo: búscalo al entrar.'], ['Objects from Africa, Asia, Oceania and Europe in the old Mint.', 'There’s a Rufino Tamayo mural in the lobby: look for it as you walk in.'], ['Des objets d’Afrique, d’Asie, d’Océanie et d’Europe dans l’ancien hôtel de la Monnaie.', 'Une fresque de Rufino Tamayo vous attend dans le hall : cherchez-la en entrant.'], [F.inah], { ...pub, closedDays: [1], quality: 0.9 }),
+    ccemx: f('Centro Cultural de España', 'cultura', 'centro', 19.435, -99.1337, 60, [11, 21], 'kfd', 'República de Guatemala 18, Centro Histórico', ['Exposiciones, conciertos y talleres detrás de la Catedral, con restos mexicas en el sótano.', 'Baja al museo de sitio y luego sube a la terraza. Revisa su agenda del día.'], ['Exhibitions, concerts and workshops behind the Cathedral, with Mexica remains in the basement.', 'See the basement site museum, then go up to the terrace. Check the day’s program.'], ['Expositions, concerts et ateliers derrière la Cathédrale, avec des vestiges mexicas au sous-sol.', 'Descendez au musée de site puis montez à la terrasse. Regardez le programme du jour.'], [F.cce], { ...pub, week: { 0: [10, 16] }, closedDays: [1], quality: 0.91 }),
+    archivofoto: f('Museo Archivo de la Fotografía', 'cultura', 'centro', 19.4351, -99.1325, 40, [9, 19], 'ft', 'República de Guatemala 34, Centro Histórico', ['Fotografía histórica y actual de la ciudad en la Casa de las Ajaracas.', 'Queda a una cuadra del Templo Mayor: se ve en media hora.'], ['Historic and current photos of the city in the Casa de las Ajaracas.', 'A block from Templo Mayor: half an hour is enough.'], ['Photographies anciennes et actuelles de la ville dans la Casa de las Ajaracas.', 'À une rue du Templo Mayor : une demi-heure suffit.'], [F.timeout], { ...pub, closedDays: [1], quality: 0.84 }),
+    shcp: f('Museo de Arte de la SHCP', 'cultura', 'centro', 19.4333, -99.1316, 50, [10, 17], 'kt', 'Moneda 4, Centro Histórico', ['Arte mexicano en el antiguo Palacio del Arzobispado, junto a Palacio Nacional.', 'En el patio asoman piedras del templo de Tezcatlipoca.'], ['Mexican art in the former Archbishop’s Palace, beside the National Palace.', 'Stones from the temple of Tezcatlipoca show in the courtyard.'], ['De l’art mexicain dans l’ancien palais de l’Archevêché, à côté du Palais national.', 'Des pierres du temple de Tezcatlipoca affleurent dans la cour.'], [F.cdmx], { closedDays: [1], quality: 0.87 }),
+    telegrafo: f('Museo del Telégrafo', 'cultura', 'centro', 19.4362, -99.1395, 30, [10, 17], 'kd', 'Tacuba 8, Centro Histórico', ['Aparatos, claves y mensajes en el mismo palacio del Museo Nacional de Arte.', 'Ideal para niñas y niños: pueden ver cómo se mandaba un mensaje en clave Morse.'], ['Machines, codes and messages in the same palace as the National Art Museum.', 'Great with kids: see how messages were sent in Morse code.'], ['Appareils, codes et messages dans le même palais que le Musée national d’art.', 'Parfait avec des enfants : on voit comment on envoyait un message en morse.'], [F.cdmx], { closedDays: [1], quality: 0.82 }),
+    catedral: f('Catedral Metropolitana', 'cultura', 'centro', 19.4344, -99.1331, 35, [9, 18], 'kfs', 'Plaza de la Constitución, Centro Histórico', ['Casi tres siglos de construcción, del gótico al neoclásico, frente al Zócalo.', 'Durante la misa se visita en silencio y sin recorrer las naves.'], ['Almost three centuries of building, from Gothic to Neoclassical, facing the Zócalo.', 'During Mass, keep quiet and avoid walking the naves.'], ['Près de trois siècles de construction, du gothique au néoclassique, face au Zócalo.', 'Pendant la messe, restez silencieux et évitez de circuler dans les nefs.'], [F.cdmx], { also: ['aventura'], quality: 0.92 }),
+    eco: f('Museo Experimental El Eco', 'cultura', 'reforma', 19.4338, -99.1627, 35, [11, 18], 'ft', 'James Sullivan 43, San Rafael', ['Una escultura en la que se puede entrar, diseñada por Mathias Goeritz en 1953.', 'Abre cuando hay exposición montada: revisa antes su página.'], ['A sculpture you can walk into, designed by Mathias Goeritz in 1953.', 'It opens when a show is up: check its site first.'], ['Une sculpture dans laquelle on entre, conçue par Mathias Goeritz en 1953.', 'Ouvert quand une exposition est montée : vérifiez son site.'], [F.cdmx], { closedDays: [1, 2], quality: 0.85 }),
+    ccd: f('Centro de Cultura Digital', 'cultura', 'reforma', 19.4231, -99.1752, 45, [11, 19], 'd', 'Paseo de la Reforma s/n, al pie de la Estela de Luz', ['Cine, videojuegos, sonido y arte digital bajo la Estela de Luz.', 'La programación cambia cada semana y casi todo es gratis.'], ['Film, video games, sound and digital art beneath the Estela de Luz.', 'The program changes weekly and almost everything is free.'], ['Cinéma, jeux vidéo, son et art numérique sous l’Estela de Luz.', 'Le programme change chaque semaine et presque tout est gratuit.'], [F.food], { also: ['show'], closedDays: [1], quality: 0.84 }),
+    acuarela: f('Museo Nacional de la Acuarela', 'cultura', 'coyoacan', 19.3468, -99.1716, 45, [10, 18], 'kfrt', 'Salvador Novo 88, Santa Catarina, Coyoacán', ['Una casona con jardín dedicada solo a la acuarela mexicana.', 'Lleva cuaderno: el jardín invita a sentarse a pintar.'], ['A garden mansion devoted entirely to Mexican watercolor.', 'Bring a sketchbook: the garden is made for painting.'], ['Une demeure avec jardin entièrement consacrée à l’aquarelle mexicaine.', 'Apportez un carnet : le jardin donne envie de peindre.'], [F.excel], { quality: 0.89 }),
+    fonoteca: f('Fonoteca Nacional', 'cultura', 'coyoacan', 19.3467, -99.1729, 50, [10, 18], 'krt', 'Francisco Sosa 383, Santa Catarina, Coyoacán', ['Escucha los sonidos de México en la Casa Alvarado y camina su jardín sonoro.', 'Pregunta por las sesiones de escucha y conciertos del mes.'], ['Listen to the sounds of Mexico in the Alvarado House and walk its sound garden.', 'Ask about this month’s listening sessions and concerts.'], ['Écoutez les sons du Mexique dans la Casa Alvarado et parcourez son jardin sonore.', 'Renseignez-vous sur les séances d’écoute et concerts du mois.'], [F.excel], { also: ['musica'], closedDays: [0], quality: 0.88 }),
+    cenart: f('Cenart, Centro Nacional de las Artes', 'cultura', 'coyoacan', 19.3566, -99.1363, 75, [9, 20], 'okpfd', 'Río Churubusco 79, Country Club Churubusco', ['Un campus de arte con jardines enormes, conciertos, danza y exposiciones, mucho de ello gratis.', 'Los fines de semana hay actividades infantiles al aire libre: revisa la cartelera.'], ['An arts campus with huge lawns, concerts, dance and exhibitions, much of it free.', 'Weekends bring outdoor kids’ activities: check the listings.'], ['Un campus des arts avec d’immenses pelouses, concerts, danse et expositions, souvent gratuits.', 'Le week-end, activités pour enfants en plein air : consultez le programme.'], [{ who: 'Chilango, Día de la Danza en el Cenart', url: 'https://www.chilango.com/que-hacer/dia-internacional-danza-2026-cdmx-gratis/' }], { also: ['parque', 'musica'], quality: 0.9 }),
+    biodiversidad: f('Pabellón Nacional de la Biodiversidad', 'cultura', 'sanangel', 19.3155, -99.1868, 75, [10, 17], 'kfd', 'Circuito Centro Cultural, Ciudad Universitaria', ['Animales, plantas y hongos de México explicados por la UNAM, sin cobrar entrada.', 'Está en el Centro Cultural Universitario: súmalo al MUAC o al Espacio Escultórico.'], ['Mexico’s animals, plants and fungi explained by UNAM, free of charge.', 'It’s in the University Cultural Center: pair it with MUAC or the Espacio Escultórico.'], ['Animaux, plantes et champignons du Mexique expliqués par l’UNAM, sans payer.', 'Au Centre culturel universitaire : combinez-le avec le MUAC ou l’Espacio Escultórico.'], [F.timeout], { ...pub, closedDays: [1], quality: 0.9 }),
+    lospinos: f('Complejo Cultural Los Pinos', 'cultura', 'polanco', 19.4164, -99.1925, 90, [10, 17], 'okpfr', 'Parque Lira s/n, Bosque de Chapultepec', ['La antigua residencia presidencial, hoy abierta: casas, jardines y ferias.', 'Los fines de semana suele haber cocina tradicional y artesanía.'], ['The former presidential residence, now open to all: houses, gardens and fairs.', 'Weekends often bring traditional cooking and crafts.'], ['L’ancienne résidence présidentielle, désormais ouverte : maisons, jardins et foires.', 'Le week-end, on y trouve souvent cuisine traditionnelle et artisanat.'], [{ who: 'México Desconocido', url: 'https://www.mexicodesconocido.com.mx/' }], { also: ['parque'], closedDays: [1], quality: 0.92 }),
+    casadellago: f('Casa del Lago UNAM', 'cultura', 'polanco', 19.4225, -99.1845, 50, [11, 17.5], 'okfrt', 'Bosque de Chapultepec, primera sección', ['Una casona de principios del siglo XX junto al lago, con arte, música y talleres.', 'Hay actividades gratis y otras con boleto: mira el programa del fin de semana.'], ['An early 20th-century mansion by the lake, with art, music and workshops.', 'Some activities are free, others ticketed: check the weekend program.'], ['Une demeure du début du XXe siècle au bord du lac, avec art, musique et ateliers.', 'Certaines activités sont gratuites, d’autres payantes : voyez le programme du week-end.'], [F.timeout], { also: ['musica'], closedDays: [1, 2], quality: 0.89 }),
+    anfibium: f('Anfibium, Museo del Ajolote', 'cultura', 'polanco', 19.4236, -99.1925, 50, [10, 16], 'kfd', 'Calzada Chivatito, Bosque de Chapultepec', ['Ajolotes vivos y todo sobre el animal más querido de Xochimilco.', 'Las fotos van sin flash: les lastima la luz.'], ['Live axolotls and everything about Xochimilco’s best-loved animal.', 'No flash photos: bright light hurts them.'], ['Des axolotls vivants et tout sur l’animal le plus aimé de Xochimilco.', 'Photos sans flash : la lumière leur fait mal.'], [F.timeout], { closedDays: [1], quality: 0.88 }),
+    rejas: f('Galería abierta de Chapultepec', 'cultura', 'polanco', 19.4235, -99.177, 30, [0, 24], 'okpft', 'Rejas de Paseo de la Reforma, Bosque de Chapultepec', ['Fotografías gigantes en las rejas del bosque, a pie de banqueta y a cualquier hora.', 'Se recorre camino al Castillo o al Museo de Antropología.'], ['Giant photos along the park railings, on the sidewalk, at any hour.', 'See it on your way to the Castle or the Anthropology Museum.'], ['Des photos géantes sur les grilles du bois, au bord du trottoir et à toute heure.', 'À voir en allant au Château ou au Musée d’anthropologie.'], [F.timeout], { quality: 0.84 }),
+    castellanos: f('Librería Rosario Castellanos', 'cultura', 'roma', 19.4083, -99.1764, 50, [9, 21], 'kft', 'Tamaulipas 202, Hipódromo Condesa', ['Una librería enorme bajo un techo de vidrio grabado, en un antiguo cine art déco.', 'Se puede leer sin comprar. Los sábados suele haber cuentacuentos.'], ['A huge bookshop under an etched-glass ceiling, in a former art deco cinema.', 'You can read without buying. Saturdays often have storytelling.'], ['Une immense librairie sous un plafond de verre gravé, dans un ancien cinéma art déco.', 'On peut lire sans acheter. Le samedi, souvent des contes.'], [{ who: 'Publimetro, planes del 1 al 3 de enero', url: 'https://www.publimetro.com.mx/entretenimiento/2026/12/31/que-hacer-gratis-en-cdmx-este-fin-de-semana-21-planes-del-1-al-3-de-enero-de-2027/' }], { quality: 0.9 }),
+    tlatelolco: f('Zona Arqueológica de Tlatelolco', 'cultura', 'centro', 19.451, -99.1372, 60, [8, 18], 'okft', 'Eje Central Lázaro Cárdenas y Flores Magón, Tlatelolco', ['Ruinas mexicas, un templo colonial y edificios modernos en una sola plaza.', 'Ve con calma: también es un lugar de memoria por lo ocurrido en 1968.'], ['Mexica ruins, a colonial church and modern towers in a single square.', 'Take it slowly: it’s also a place of remembrance for what happened in 1968.'], ['Ruines mexicas, église coloniale et immeubles modernes sur une seule place.', 'Prenez votre temps : c’est aussi un lieu de mémoire de 1968.'], [{ who: 'DiDi, qué hacer gratis en CDMX', url: 'https://web.didiglobal.com/mx/articulos/que-hacer-en-cdmx-gratis-en-2022/' }], { quality: 0.88 }),
+    // --- Cine
+    cinetecachap: f('Cineteca Nacional Chapultepec', 'show', 'polanco', 19.3866, -99.2283, 120, [12.5, 22], 'kvrt', 'Av. Vasco de Quiroga 1345, Belén de las Flores', ['La sede nueva de la Cineteca, con salas de gran tecnología y foro al aire libre.', 'Martes y miércoles cuesta $50. El foro al aire libre programa funciones gratis.'], ['The Cineteca’s new venue, with high-tech theaters and an outdoor screen.', 'Tuesdays and Wednesdays cost $50. The outdoor screen has free showings.'], ['Le nouveau site de la Cineteca, avec des salles très équipées et un écran en plein air.', 'Mardi et mercredi : 50 $. L’écran en plein air propose des séances gratuites.'], [F.cine], { price: 70, priceNote: 'General $70; martes y miércoles $50.', quality: 0.91 }),
+    cinetecaartes: f('Cineteca Nacional de las Artes', 'show', 'coyoacan', 19.3572, -99.1369, 120, [12.5, 22], 'kvrt', 'Río Churubusco 79, dentro del Cenart', ['Cine de autor y clásicos dentro del campus del Cenart.', 'Llega antes y recorre los jardines: el campus es parte del plan.'], ['Art-house films and classics inside the Cenart campus.', 'Arrive early and stroll the lawns: the campus is part of the plan.'], ['Cinéma d’auteur et classiques au sein du campus du Cenart.', 'Arrivez plus tôt pour les jardins : le campus fait partie de la sortie.'], [F.cine], { price: 70, priceNote: 'General $70; martes y miércoles $50.', quality: 0.89 }),
+    forocineteca: f('Foro al Aire Libre de la Cineteca', 'show', 'coyoacan', 19.3603, -99.1641, 110, [19, 22], 'okfrt', 'Av. México Coyoacán 389, Xoco', ['Cine gratis bajo las estrellas, en el jardín de la Cineteca Nacional.', 'La función suele empezar a las 7:30 p.m. Revisa la cartelera: cambia cada semana.'], ['Free cinema under the stars, on the lawn of the Cineteca Nacional.', 'Screenings usually start at 7:30 pm. Check the listings: they change weekly.'], ['Cinéma gratuit à la belle étoile, dans le jardin de la Cineteca Nacional.', 'La séance commence souvent à 19 h 30. Vérifiez le programme : il change chaque semaine.'], [{ who: 'Cineteca Nacional, al aire libre', url: 'https://www.cinetecanacional.net/alAireLibre.php' }], { quality: 0.93 }),
+    // --- Baile y calle
+    danzon: f('Plaza del Danzón, La Ciudadela', 'musica', 'centro', 19.4307, -99.1487, 75, [12, 18], 'okfrd', 'Plaza de la Ciudadela, Centro', ['Parejas de todas las edades bailando danzón bajo los árboles cada fin de semana.', 'Quien no sabe, mira un rato y pregunta: siempre hay quien enseñe.'], ['Couples of all ages dancing danzón under the trees every weekend.', 'If you don’t know how, watch and ask: someone will teach you.'], ['Des couples de tous âges dansent le danzón sous les arbres chaque week-end.', 'Si vous ne savez pas, regardez puis demandez : quelqu’un vous montrera.'], [F.baile], { music: ['tropical'], closedDays: [1, 2, 3, 4, 5], quality: 0.92 }),
+    esquinabaile: f('La Esquina del Movimiento', 'musica', 'centro', 19.437, -99.1465, 60, [17, 22], 'ofd', 'Av. Hidalgo 85, afuera del Museo Kaluz', ['Sonideros y cumbia en la banqueta frente a la Alameda: la calle se vuelve pista.', 'Lleva lo indispensable y deja las manos libres para bailar.'], ['Sound systems and cumbia on the sidewalk by the Alameda: the street becomes a dance floor.', 'Carry only the essentials and keep your hands free to dance.'], ['Sonideros et cumbia sur le trottoir face à l’Alameda : la rue devient piste.', 'N’emportez que l’essentiel et gardez les mains libres pour danser.'], [F.baile], { ...pub, music: ['tropical'], closedDays: [1, 2], quality: 0.87 }),
+    // --- Parques
+    jardinchap: f('Jardín Botánico de Chapultepec', 'parque', 'polanco', 19.4243, -99.1795, 50, [9, 15], 'okfrt', 'Paseo de la Reforma, primera sección del bosque', ['Cactáceas, orquidario y prados tranquilos a un lado de Reforma.', 'El pasto junto al orquidario es de los mejores lugares para un picnic.'], ['Cacti, an orchid house and quiet lawns right off Reforma.', 'The grass by the orchid house is one of the best picnic spots.'], ['Cactées, serre à orchidées et pelouses calmes au bord de Reforma.', 'La pelouse près des orchidées est l’un des meilleurs coins pour pique-niquer.'], [{ who: 'Chilango, picnic en el Jardín Botánico', url: 'https://www.chilango.com/que-hacer/picnic-ambientalista-chapultepec-dia-de-la-tierra-trueque-gratis/' }], { closedDays: [1], quality: 0.91 }),
+    audiorama: f('Audiorama de Chapultepec', 'parque', 'polanco', 19.42, -99.1843, 40, [9, 16], 'oft', 'Al pie del Cerro del Chapulín, primera sección', ['Un rincón escondido para leer con música suave entre piedras y árboles.', 'Se habla bajito: es un espacio de descanso.'], ['A hidden nook for reading with soft music among rocks and trees.', 'Keep your voice down: it’s a place to rest.'], ['Un coin caché pour lire avec une musique douce entre rochers et arbres.', 'On y parle tout bas : c’est un espace de repos.'], [F.timeout], { closedDays: [1], quality: 0.9 }),
+    segunda: f('Lago Mayor de Chapultepec', 'parque', 'polanco', 19.412, -99.199, 75, [6, 18], 'okpfr', 'Bosque de Chapultepec, segunda sección', ['Prados amplios, un lago tranquilo y pistas para correr lejos del gentío.', 'Lleva mantel y agua: aquí sobra pasto.'], ['Wide lawns, a calm lake and running tracks away from the crowds.', 'Bring a blanket and water: there’s plenty of grass.'], ['De vastes pelouses, un lac calme et des pistes de course loin de la foule.', 'Apportez une nappe et de l’eau : l’herbe ne manque pas.'], [{ who: 'CDMX Secreta, picnic romántico', url: 'https://cdmxsecreta.com/donde-hacer-picnic-romantico-cdmx/' }], { quality: 0.88 }),
+    bosquetlalpan: f('Bosque de Tlalpan', 'parque', 'sanangel', 19.2966, -99.196, 100, [6, 18], 'okpft', 'Camino a Santa Teresa s/n, Tlalpan', ['Senderos entre encinos y roca volcánica para caminar o correr de verdad.', 'Ve temprano, lleva agua y zapatos con buena suela.'], ['Trails through oaks and volcanic rock for a proper walk or run.', 'Go early and bring water and shoes with good grip.'], ['Des sentiers entre chênes et roche volcanique pour marcher ou courir vraiment.', 'Venez tôt, avec de l’eau et de bonnes semelles.'], [F.chilpic], { quality: 0.9 }),
+    islas: f('Las Islas de CU', 'parque', 'sanangel', 19.3325, -99.1866, 60, [8, 18], 'okpfd', 'Explanada central, Ciudad Universitaria', ['El gran prado de la UNAM frente a los murales de la Biblioteca Central.', 'Rodea la biblioteca: cada fachada cuenta una época distinta.'], ['UNAM’s great lawn, facing the mosaic murals of the Central Library.', 'Walk around the library: each side tells a different era.'], ['La grande pelouse de l’UNAM, face aux mosaïques de la Bibliothèque centrale.', 'Faites le tour de la bibliothèque : chaque façade raconte une époque.'], [F.picnic], { quality: 0.92 }),
+    ohira: f('Parque Masayoshi Ohira', 'parque', 'coyoacan', 19.3536, -99.1405, 35, [6, 18], 'okpfrt', 'Country Club Churubusco, Coyoacán', ['Un jardín japonés con estanque y portal rojo en medio de una colonia tranquila.', 'Con luz de la mañana salen las mejores fotos del portal.'], ['A Japanese garden with a pond and a red gate in a quiet neighborhood.', 'Morning light gives the best photos of the gate.'], ['Un jardin japonais avec bassin et portique rouge dans un quartier calme.', 'La lumière du matin donne les plus belles photos du portique.'], [F.picnic], { quality: 0.86 }),
+    aragon: f('Bosque de San Juan de Aragón', 'parque', 'centro', 19.457, -99.072, 90, [6, 17], 'okpfd', 'Av. José Loreto Fabela s/n, San Juan de Aragón', ['El bosque del norte: lago, pasto de sobra, ciclopista y zoológico al lado.', 'Entra por el lado del lago si vas de picnic.'], ['The north’s great park: a lake, endless grass, a bike path and a zoo next door.', 'Enter on the lake side if you’re having a picnic.'], ['Le grand bois du nord : lac, pelouses, piste cyclable et zoo voisin.', 'Entrez côté lac si vous pique-niquez.'], [F.chilpic], { closedDays: [1], quality: 0.86 }),
+    tezozomoc: f('Parque Tezozómoc', 'parque', 'polanco', 19.4955, -99.211, 70, [6, 17], 'okfrt', 'Hacienda del Rosario s/n, Azcapotzalco', ['Un parque con forma del antiguo Valle de México: su lago imita al lago de Texcoco.', 'Busca las placas: explican qué pueblo estaba en cada orilla.'], ['A park shaped like the ancient Valley of Mexico: its lake mimics Lake Texcoco.', 'Look for the plaques: they explain which town stood on each shore.'], ['Un parc en forme de l’ancienne vallée de Mexico : son lac imite celui de Texcoco.', 'Cherchez les plaques : elles disent quelle ville bordait chaque rive.'], [], { quality: 0.85 }),
+    // --- Paseos
+    plazario: f('Plaza Río de Janeiro', 'parque', 'roma', 19.4195, -99.1597, 25, [6, 23], 'okpfrt', 'Plaza Río de Janeiro, Roma Norte', ['Una réplica del David entre fuentes y la famosa Casa de las Brujas.', 'De aquí salen a pie galerías, cafés y casonas porfirianas.'], ['A replica of David among fountains, by the famous House of the Witches.', 'Galleries, cafés and Porfirian mansions are all a short walk away.'], ['Une réplique du David entre les fontaines, devant la fameuse Maison des Sorcières.', 'Galeries, cafés et demeures porfiriennes sont à deux pas.'], [], { also: ['aventura'], quality: 0.87 }),
+    amsterdam: f('Avenida Ámsterdam', 'aventura', 'roma', 19.4115, -99.169, 45, [6, 23], 'okpfrt', 'Av. Ámsterdam, Hipódromo Condesa', ['Un óvalo arbolado sobre la pista de un antiguo hipódromo: se camina en círculo.', 'Dale la vuelta completa, cerca de dos kilómetros, y detente en los edificios art déco.'], ['A leafy oval laid over an old racetrack: you walk in a loop.', 'Do the full loop, about two kilometers, and stop at the art deco buildings.'], ['Un ovale arboré tracé sur un ancien hippodrome : on marche en boucle.', 'Faites le tour complet, environ deux kilomètres, en vous arrêtant aux immeubles art déco.'], [], { quality: 0.88 }),
+    franciscososa: f('Calle Francisco Sosa', 'aventura', 'coyoacan', 19.3482, -99.1695, 40, [7, 21], 'okpfrt', 'Av. Francisco Sosa, Coyoacán', ['Empedrado, buganvilias y casonas coloniales entre la plaza de Coyoacán y Viveros.', 'Detente en la plaza de Santa Catarina: es la foto más bonita del camino.'], ['Cobblestones, bougainvillea and colonial mansions between Coyoacán’s square and Viveros.', 'Stop at Santa Catarina square: it’s the prettiest photo on the way.'], ['Pavés, bougainvilliers et demeures coloniales entre la place de Coyoacán et Viveros.', 'Arrêtez-vous place Santa Catarina : la plus jolie photo du parcours.'], [], { quality: 0.9 }),
+    santodomingo: f('Plaza de Santo Domingo', 'aventura', 'centro', 19.4377, -99.1337, 25, [8, 19], 'okft', 'República de Brasil y Belisario Domínguez, Centro', ['Bajo los portales siguen los escribanos y las imprentas de siempre.', 'Aquí se escriben cartas por encargo desde hace generaciones.'], ['Scribes and old presses still work beneath its arcades.', 'Letters have been written to order here for generations.'], ['Sous ses arcades, écrivains publics et imprimeurs travaillent encore.', 'On y écrit des lettres sur commande depuis des générations.'], [], { quality: 0.83 }),
+    jamaica: f('Mercado de Jamaica', 'bazar', 'centro', 19.4092, -99.1224, 50, [6, 20], 'kfrd', 'Guillermo Prieto 45, Jamaica', ['El mercado de las flores: pasillos enteros de rosas, girasoles y arreglos gigantes.', 'Un ramo cuesta mucho menos que en una florería. Prueba los huaraches de al lado.'], ['The flower market: whole aisles of roses, sunflowers and giant arrangements.', 'A bouquet costs far less than at a florist. Try the huaraches next door.'], ['Le marché aux fleurs : des allées entières de roses, tournesols et compositions géantes.', 'Un bouquet coûte bien moins que chez un fleuriste. Goûtez les huaraches à côté.'], [{ who: 'Gourmet Flavours', url: 'https://www.gourmetflavours.com/mexico-city/the-sunday-slow-market-crawl-from-jamaica-to-merced-on-mexico-city-s-market-day' }], { quality: 0.9, priceNote: 'Entrada libre. Compras aparte.' }),
+    sullivan: f('Jardín del Arte, Sullivan', 'bazar', 'reforma', 19.4335, -99.1635, 50, [10, 16], 'okpft', 'James Sullivan y Parque Sullivan, San Rafael', ['Pintores que exponen y venden su obra al aire libre cada domingo.', 'Platica con quien pinta: muchos cuentan la historia de cada cuadro.'], ['Painters showing and selling their work outdoors every Sunday.', 'Chat with the artists: many will tell you the story behind each piece.'], ['Des peintres exposent et vendent leurs œuvres en plein air chaque dimanche.', 'Parlez aux artistes : beaucoup racontent l’histoire de chaque tableau.'], [], { closedDays: [1, 2, 3, 4, 5, 6], quality: 0.84, priceNote: 'Entrada libre. Compras aparte.' }),
+};
 
 },
 "apps/mobile/src/core/catalogMore.js":(module,exports,require)=>{"use strict";
@@ -18733,7 +18841,7 @@ exports.MORE = {
 },
 "apps/mobile/src/core/events.js":(module,exports,require)=>{"use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.listenUrl = exports.artistUrl = exports.eventsOn = exports.timesOn = exports.match = exports.byArtist = exports.eventPlaceId = exports.eventById = exports.EVENTS = exports.VENUES = exports.GENRES = void 0;
+exports.listenUrl = exports.artistUrl = exports.eventsOn = exports.isSeason = exports.timesOn = exports.match = exports.byArtist = exports.eventPlaceId = exports.eventById = exports.EVENTS = exports.VENUES = exports.GENRES = void 0;
 exports.eventPlace = eventPlace;
 exports.nextDates = nextDates;
 exports.upcoming = upcoming;
@@ -18770,12 +18878,25 @@ exports.VENUES = {
     zocalo: { name: 'Zócalo', address: 'Plaza de la Constitución, Centro Histórico', lat: 19.43278, lng: -99.13333, zone: 'centro', photo: 'zocalo' },
     arenamx: { name: 'Arena México', address: 'Dr. Lavista 189, Doctores', lat: 19.424722, lng: -99.151944, zone: 'reforma', photo: 'arenamx', ticket: 'tm' },
     bombilla: { name: 'Parque de la Bombilla', address: 'Av. Insurgentes Sur, San Ángel', lat: 19.3466, lng: -99.1869, zone: 'sanangel' },
+    cineteca: { name: 'Cineteca Nacional, Foro al Aire Libre', address: 'Av. México Coyoacán 389, Xoco', lat: 19.3603, lng: -99.1641, zone: 'coyoacan', photo: 'cineteca' },
+    plazarev: { name: 'Monumento a la Revolución', address: 'Plaza de la República, Tabacalera', lat: 19.43612, lng: -99.15472, zone: 'reforma', photo: 'monumento' },
+    banxico: { name: 'Museo Banco de México', address: 'Av. 5 de Mayo 2, Centro Histórico', lat: 19.4349, lng: -99.1401, zone: 'centro' },
+    shcp: { name: 'Museo de Arte de la SHCP', address: 'Moneda 4, Centro Histórico', lat: 19.4333, lng: -99.1316, zone: 'centro', photo: 'shcp' },
+    munal: { name: 'Museo Nacional de Arte', address: 'Tacuba 8, Centro Histórico', lat: 19.4362, lng: -99.1394, zone: 'centro', photo: 'munal' },
+    castellanos: { name: 'Librería Rosario Castellanos', address: 'Tamaulipas 202, Hipódromo Condesa', lat: 19.4083, lng: -99.1764, zone: 'roma', photo: 'castellanos' },
+    jumex: { name: 'Museo Jumex', address: 'Bulevar Miguel de Cervantes Saavedra 303, Granada', lat: 19.4406, lng: -99.2038, zone: 'polanco', photo: 'jumex' },
+    telegrafo: { name: 'Museo del Telégrafo', address: 'Tacuba 8, Centro Histórico', lat: 19.4362, lng: -99.1395, zone: 'centro', photo: 'telegrafo' },
+    jalapa: { name: 'Jalapa 38', address: 'Jalapa 38, Roma Norte', lat: 19.4206, lng: -99.1573, zone: 'roma' },
 };
 const SRC = {
     ene: { who: 'Maya Comunicación', url: 'https://mayacomunicacion.com.mx/conciertos-cdmx-enero-2027-fechas-semana-a-semana/' },
     feb: { who: 'Cafecito Frío', url: 'https://cafecitofrio.com/revista/conciertos-en-la-cdmx-2027-enero-febrero-marzo' },
     teatro: { who: 'Revista Flow', url: 'https://revistaflow.com/teatro-en-cdmx-en-enero-de-2027-seis-obras-fechas-sedes-y-precios-de-boletos/' },
     gratis: { who: 'Infopoder', url: 'https://infopoder.com/vida-cultura/tendencias/que-hacer-en-cdmx-1-3-enero-2027/' },
+    pub: { who: 'Publimetro', url: 'https://www.publimetro.com.mx/entretenimiento/2026/12/31/que-hacer-gratis-en-cdmx-este-fin-de-semana-21-planes-del-1-al-3-de-enero-de-2027/' },
+    cine: { who: 'Maya Comunicación', url: 'https://mayacomunicacion.com.mx/cineteca-xoco-cine-aire-libre-gratis-1-7-enero-2027/' },
+    ferias: { who: 'Infobae', url: 'https://infobae.com/mexico/2026/12/26/que-hacer-gratis-hoy-26-de-diciembre-en-cdmx-conciertos-en-el-zocalo-romerias-y-ferias-para-disfrutar-en-familia' },
+    tamal: { who: 'CDMX Secreta', url: 'https://cdmxsecreta.com/festival-cafe-chocolate-tamales-atole-2027-cdmx/' },
     pista: { who: 'Infobae', url: 'https://www.infobae.com/mexico/' },
 };
 const pad = (n) => String(n).padStart(2, '0');
@@ -18834,10 +18955,25 @@ const FREE = [
     free('Bacam Craxa', 3, H(17), ['alternativo']), free('Marrasa', 3, H(18, 10), ['alternativo']), free('Anacaona', 3, H(19, 30), ['tropical']),
     { id: 'pista-bombilla', title: 'Pista de hielo en La Bombilla', kind: 'gratis', venue: 'bombilla', genres: [], dates: run('2027-01-01', '2027-01-16', Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, [H(13), H(15), H(17), H(19)]]))), price: 0, mins: 60, kids: true, note: 'Abre de 1 a 9 de la noche y presta los patines. Hay fila: las horas son sugeridas.', src: SRC.pista },
 ];
+const week = (t, skip = []) => Object.fromEntries([0, 1, 2, 3, 4, 5, 6].filter((d) => !skip.includes(d)).map((d) => [d, t]));
+/** Cine, ferias, talleres y exposiciones sin costo. En lo que abre todo el día, las horas son sugeridas. */
+const go = (title, kind, venue, dates, mins, note, src, x = {}) => ({ id: slug(title), title, kind, venue, genres: [], dates, price: 0, mins, kids: true, note, src, ...x });
+const MORE_FREE = [
+    go('Un reino para todos nosotros', 'cine', 'cineteca', jan({ 1: [H(19, 30)], 3: [H(19, 30)], 5: [H(19, 30)], 7: [H(19, 30)] }), 90, 'Animación de México y Colombia, gratis y al aire libre. Lleva cobija y revisa la cartelera antes de salir.', SRC.cine),
+    go('El rey del barrio', 'cine', 'cineteca', jan({ 2: [H(19, 30)], 4: [H(19, 30)], 6: [H(19, 30)] }), 100, 'Tin Tan en su mejor comedia, de 1949, gratis y al aire libre. Lleva cobija y llega antes para apartar pasto.', SRC.cine),
+    go('Artesanos en el Corazón', 'feria', 'zocalo', run('2027-01-01', '2027-01-03', week([H(11), H(13), H(16)])), 60, 'Artesanía de muchos estados en una carpa frente a Palacio Nacional, de 11:00 a 21:00. Las horas son sugeridas.', SRC.ferias),
+    go('Feria de la Muñeca Ar Lele', 'feria', 'plazarev', run('2027-01-01', '2027-01-06', week([H(10), H(12), H(16)])), 60, 'Muñecas otomíes, ropa y juguetes hechos a mano, de 9:00 a 20:00. Las horas son sugeridas.', SRC.ferias),
+    go('Festival de Tamales y Atole', 'feria', 'jalapa', jan({ 30: [H(11), H(13), H(16)], 31: [H(11), H(13), H(16)] }), 75, 'Más de 100 propuestas de tamal y 30 de atole, de 10:00 a 19:00. Entrar es gratis; lo que comas se paga aparte.', SRC.tamal),
+    go('Cuentacuentos: La noche estrellada', 'gratis', 'castellanos', jan({ 2: [H(12)] }), 60, 'Lectura en voz alta del libro de Jimmy Liao, para niñas y niños.', SRC.pub),
+    go('Recorrido táctil en el Museo Jumex', 'gratis', 'jumex', jan({ 2: [H(12)] }), 75, 'Visita guiada para conocer las obras con las manos. Pregunta por el cupo.', SRC.pub),
+    go('Taller de telegramas', 'gratis', 'telegrafo', jan({ 3: [H(12)] }), 90, 'Escribe y manda un mensaje como hace cien años. De 12:00 a 14:00.', SRC.pub),
+    go('Mis vacaciones en el Museo Banco de México', 'gratis', 'banxico', run('2027-01-02', '2027-01-10', week([H(11), H(13)], [1])), 75, 'Actividades para niñas y niños en vacaciones, de 11:00 a 16:00. Las horas son sugeridas.', SRC.pub),
+    go('Politécnico: Memoria plástica', 'expo', 'shcp', run('2027-01-02', '2027-01-31', week([H(11), H(13)], [1])), 60, 'Obra ligada al Instituto Politécnico Nacional, hasta el 31 de enero, de 10:00 a 17:00. Las horas son sugeridas.', SRC.pub),
+];
 /** Calendario semanal publicado por el CMLL. El cartel cambia cada función. */
 const LUCHA = { id: 'lucha-libre', title: 'Lucha libre en la Arena México', kind: 'lucha', venue: 'arenamx', genres: [], dates: { '2027-01-01': [H(17)], ...run('2027-01-02', '2027-03-26', { 2: [H(19, 30)], 5: [H(20, 30)], 0: [H(17)] }) }, price: null, mins: 150, kids: true,
     note: 'Máscaras, vuelos y gritos en la catedral de la lucha. Martes, viernes y domingo; revisa el cartel del día.', src: { who: 'CMLL', url: 'https://cmll.com/arenas/arena-mexico/' } };
-exports.EVENTS = [LUCHA, ...FREE, ...PLAYS, ...CONCERTS];
+exports.EVENTS = [LUCHA, ...FREE, ...MORE_FREE, ...PLAYS, ...CONCERTS];
 const BY_ID = new Map(exports.EVENTS.map((e) => [e.id, e]));
 const eventById = (id) => BY_ID.get(id);
 exports.eventById = eventById;
@@ -18850,9 +18986,9 @@ function eventPlace(pid) {
         return null;
     const v = exports.VENUES[e.venue];
     return {
-        id: pid, event: e.id, ...(v.photo ? { photo: v.photo } : {}), name: e.title, cat: e.kind === 'teatro' || e.kind === 'lucha' ? 'show' : e.genres.length ? 'musica' : 'aventura', also: e.kind === 'teatro' && e.genres.length ? ['musica'] : [],
+        id: pid, event: e.id, ...(v.photo ? { photo: v.photo } : {}), name: e.title, cat: e.kind === 'teatro' || e.kind === 'lucha' || e.kind === 'cine' ? 'show' : e.genres.length ? 'musica' : e.kind === 'feria' ? 'bazar' : e.kind === 'expo' ? 'cultura' : 'aventura', also: e.kind === 'teatro' && e.genres.length ? ['musica'] : [],
         zone: v.zone, lat: v.lat, lng: v.lng, price: e.price ?? 0, mins: e.mins, open: t, close: t + e.mins, week: {}, closedDays: [], closedHolidays: false, freeSunday: false,
-        tags: ['divertido'], outdoor: e.kind === 'gratis', access: false, pets: false, kids: e.kids, adults: false, veg: false, quality: 0.9, music: e.genres,
+        tags: ['divertido'], outdoor: ['zocalo', 'cineteca', 'plazarev', 'bombilla'].includes(e.venue), access: false, pets: false, kids: e.kids, adults: false, veg: false, quality: 0.9, music: e.genres,
         address: `${v.name}, ${v.address}`, blurb: e.note, tip: '', hoursKind: 'publicado', priceKind: e.price === null ? 'confirmar' : 'publicado', priceNote: '', sources: [e.src], press: null, checkedOn: '2027-01-01',
     };
 }
@@ -18869,6 +19005,9 @@ function nextDates(e, now = new Date()) {
 }
 const timesOn = (e, date, now = new Date()) => (e.dates[date] ?? []).filter((t) => date !== (0, format_1.isoDate)(now) || t > now.getHours() * 60 + now.getMinutes());
 exports.timesOn = timesOn;
+/** Lo que dura más de una semana no se repite día por día en la agenda: va en su propia fila. */
+const isSeason = (e) => e.kind !== 'teatro' && e.kind !== 'lucha' && e.kind !== 'concierto' && Object.keys(e.dates).length >= 6;
+exports.isSeason = isSeason;
 /** Lo que viene, con tus artistas primero, luego tu música y después por fecha. */
 function upcoming(taste, now = new Date()) {
     return exports.EVENTS.flatMap((e) => { const date = nextDates(e, now)[0]; return date ? [{ e, date, m: (0, exports.match)(e, taste) }] : []; })
@@ -18891,7 +19030,7 @@ exports.listenUrl = listenUrl;
 },
 "apps/mobile/src/core/format.js":(module,exports,require)=>{"use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.capital = exports.isoDate = exports.hours = exports.money = exports.shortMonth = exports.dayName = void 0;
+exports.capital = exports.isoDate = exports.hours = exports.money = exports.thousands = exports.shortMonth = exports.dayName = void 0;
 exports.clock = clock;
 exports.span = span;
 exports.parseDate = parseDate;
@@ -18911,6 +19050,9 @@ const dayName = (d) => DAYS[(0, i18n_1.getLang)()][d] ?? '';
 exports.dayName = dayName;
 const shortMonth = (iso) => { const m = MONTHS[(0, i18n_1.getLang)()][parseDate(iso).getMonth()] ?? ''; return m.length > 4 ? m.slice(0, 3) : m; };
 exports.shortMonth = shortMonth;
+/** 12345 → 12,345 */
+const thousands = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
+exports.thousands = thousands;
 const money = (n) => n <= 0 ? { es: 'Gratis', en: 'Free', fr: 'Gratuit' }[(0, i18n_1.getLang)()] : '$' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 exports.money = money;
 function clock(min) {
@@ -18947,6 +19089,9 @@ exports.capital = capital;
 Object.defineProperty(exports, "__esModule", { value: true });
 const catalog_1 = require("apps/mobile/src/core/catalog.js");
 const content_1 = require("apps/mobile/src/core/content.js");
+const activities_1 = require("apps/mobile/src/core/activities.js");
+const feed_1 = require("apps/mobile/src/core/feed.js");
+const details_1 = require("apps/mobile/src/core/details.js");
 const dictionaryMore_1 = require("apps/mobile/src/core/dictionaryMore.js");
 const experiences_1 = require("apps/mobile/src/core/experiences.js");
 const events_1 = require("apps/mobile/src/core/events.js");
@@ -19527,6 +19672,22 @@ Con lo que te gusta|Around what you love|Selon vos goûts
 Dinos qué música escuchas y te avisamos de conciertos. También hay teatro, bares y muchos planes gratis.|Tell us your music and we'll point out concerts. There's also theater, bars and plenty of free things to do.|Dites-nous votre musique et nous signalons les concerts. Il y a aussi du théâtre, des bars et beaucoup de gratuit.
 `;
 (0, i18n_1.register)(dictionaryMore_1.UI_MORE);
+(0, i18n_1.register)(details_1.DETAIL_ROWS);
+(0, i18n_1.register)(activities_1.ACTIVITY_ROWS);
+// Títulos del catálogo: todas las combinaciones de dos y tres palabras, ya armadas.
+{
+    const W = { cultura: ['art', 'art'], parque: ['a park', 'parc'], comida: ['food', 'repas'], cafe: ['coffee', 'café'], noche: ['a bar', 'bar'], musica: ['music', 'musique'], show: ['a show', 'spectacle'], aventura: ['a walk', 'balade'], bazar: ['a market', 'marché'], juegos: ['games', 'jeux'], taller: ['a workshop', 'atelier'] };
+    const TWO = { cultura: ['lots of art', 'beaucoup d’art'], parque: ['two parks', 'deux parcs'] };
+    const cs = Object.keys(W), up = (s) => s[0].toUpperCase() + s.slice(1), rows = [];
+    const add = (c) => { const join = (k, and) => { const w = c.filter((x, i) => c.indexOf(x) === i).map((x) => (c.indexOf(x) === c.lastIndexOf(x) ? W[x][k] : TWO[x]?.[k] ?? W[x][k])); return up(w.length === 1 ? w[0] : `${w.slice(0, -1).join(', ')} ${and} ${w.at(-1)}`); }; rows.push([(0, feed_1.titleOf)(c), join(0, 'and'), join(1, 'et')]); };
+    for (const a of cs)
+        for (const b of cs) {
+            add([a, b]);
+            for (const c of cs)
+                add([a, b, c]);
+        }
+    (0, i18n_1.register)(rows);
+}
 (0, i18n_1.register)(experiences_1.EXPERIENCES.flatMap((x) => [[x.title, x.en[0], x.fr[0]], [x.text, x.en[1], x.fr[1]]]));
 (0, i18n_1.register)(UI.trim().split('\n').map((l) => l.split('|')));
 (0, i18n_1.register)(catalog_1.PLACES.flatMap((p) => {
@@ -19542,6 +19703,7 @@ Dinos qué música escuchas y te avisamos de conciertos. También hay teatro, ba
 "apps/mobile/src/core/content.js":(module,exports,require)=>{"use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CONTENT = void 0;
+const catalogFree_1 = require("apps/mobile/src/core/catalogFree.js");
 const catalogMore_1 = require("apps/mobile/src/core/catalogMore.js");
 /** Textos del catálogo en otros idiomas: [descripción en, fr, consejo en, fr, nota de precio en, fr]. La nota se omite si es una frase común. */
 exports.CONTENT = {
@@ -19589,8 +19751,383 @@ exports.CONTENT = {
     baltra: ['Small and intimate, with naturalist decor and well-made martinis.', 'Petit et intime, décor de naturaliste et martinis bien faits.', 'Few tables; arrive at opening time.', "Peu de tables ; arrivez à l'ouverture."],
 };
 /** Los lugares de la ampliación llevan su traducción junto a los datos. */
-for (const [id, p] of Object.entries(catalogMore_1.MORE))
+for (const [id, p] of Object.entries({ ...catalogMore_1.MORE, ...catalogFree_1.FREE_MORE }))
     exports.CONTENT[id] = [p.en[0], p.fr[0], p.en[1], p.fr[1]];
+
+},
+"apps/mobile/src/core/activities.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ACTIVITY_ROWS = exports.activitiesAt = exports.activityById = exports.ACTIVITIES = exports.KINDS = void 0;
+exports.dayFor = dayFor;
+exports.planActivity = planActivity;
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const engine_1 = require("apps/mobile/src/core/engine.js");
+const format_1 = require("apps/mobile/src/core/format.js");
+const t = (s) => s.split('|');
+exports.KINDS = [
+    { id: 'picnic', cover: 'parque', start: 12, mins: 150, name: t('Picnic|Picnics|Pique-nique'), title: t('Día de picnic: {0}|Picnic day: {0}|Pique-nique : {0}'),
+        text: t('Una manta, algo rico y dos horas sin prisa. Te decimos cómo armarlo para que salga a la primera.|A blanket, something tasty and two unhurried hours. Here’s how to get it right the first time.|Une couverture, de bonnes choses et deux heures sans hâte. Voici comment le réussir du premier coup.'),
+        steps: [t('Cocina la noche anterior algo que se coma con la mano: tortas, fruta picada, quesadillas frías o ensalada en frasco.|The night before, make things you can eat by hand: sandwiches, cut fruit, cold quesadillas or salad in a jar.|La veille, préparez des choses à manger avec les doigts : sandwichs, fruits coupés, quesadillas froides ou salade en bocal.'), t('Llega antes de la una: todavía hay sombra para escoger. Busca pasto parejo, lejos de la pista y cerca de un baño.|Arrive before one, while there’s still shade to choose from. Look for even grass, away from the track and near a restroom.|Arrivez avant treize heures, tant qu’il reste de l’ombre. Cherchez une herbe régulière, loin de la piste et près des toilettes.'), t('Pon la manta, saca un juego de cartas y deja el teléfono en silencio un rato.|Lay out the blanket, bring out a deck of cards and silence your phone for a while.|Étalez la couverture, sortez un jeu de cartes et mettez le téléphone en silencieux un moment.'), t('Antes de irte junta toda tu basura. En los parques no se permite prender fuego ni colgar cosas de los árboles.|Collect all your trash before leaving. Parks don’t allow fires or hanging things from trees.|Ramassez tous vos déchets avant de partir. Dans les parcs, pas de feu ni d’objets accrochés aux arbres.')],
+        bring: [t('Manta o mantel|Blanket|Couverture'), t('Agua y bebidas sin alcohol|Water and alcohol-free drinks|Eau et boissons sans alcool'), t('Bloqueador y gorra|Sunscreen and a cap|Crème solaire et casquette'), t('Servilletas y bolsa para basura|Napkins and a trash bag|Serviettes et sac-poubelle'), t('Cartas o un libro|Cards or a book|Cartes ou un livre')],
+        places: ['jardinchap', 'segunda', 'hundido', 'islas', 'bicentenario', 'parqueespana', 'lincoln', 'cenart', 'aragon', 'tezozomoc', 'bosquetlalpan'] },
+    { id: 'museo', cover: 'arte', start: 11, mins: 90, name: t('Museos|Museums|Musées'), title: t('Visita sin cansarte: {0}|An easy visit: {0}|Visite en douceur : {0}'),
+        text: t('Un museo se disfruta más si ves poco y bien. Esta es la forma de salir con ganas de volver.|A museum is better when you see less, properly. This is how to leave wanting to return.|Un musée s’apprécie mieux en voyant peu, mais bien. Voici comment en sortir avec l’envie d’y revenir.'),
+        steps: [t('Entra y da una vuelta rápida de diez minutos, sin leer nada. Solo mira qué te llama.|Walk in and do a quick ten-minute lap without reading anything. Just notice what draws you.|Entrez et faites un tour rapide de dix minutes sans rien lire. Repérez seulement ce qui vous attire.'), t('Regresa a tus tres piezas favoritas y quédate cinco minutos con cada una.|Go back to your three favorites and spend five minutes with each.|Revenez à vos trois pièces préférées et passez cinq minutes devant chacune.'), t('Si van en grupo, cada quien elige una obra y la explica a los demás, aunque invente.|In a group, each person picks a piece and explains it to the others, even if they make it up.|En groupe, chacun choisit une œuvre et l’explique aux autres, même en inventant.'), t('Cierra en el patio, la terraza o la tienda y decidan cuál se llevarían a casa.|End in the courtyard, terrace or shop and decide which one you’d take home.|Terminez dans la cour, la terrasse ou la boutique et décidez laquelle vous emporteriez.')],
+        bring: [t('Zapatos cómodos|Comfortable shoes|Chaussures confortables'), t('Identificación oficial|Photo ID|Pièce d’identité'), t('Mochila chica: las grandes van a guardarropa|A small bag: big ones go to the cloakroom|Un petit sac : les grands vont au vestiaire')],
+        places: ['muralismo', 'soumaya', 'postal', 'iturbide', 'jumex', 'estanquillo', 'ccemx', 'culturasmundo', 'biodiversidad', 'banxico', 'acuarela', 'tovar', 'shcp', 'archivofoto', 'lospinos', 'casadellago'] },
+    { id: 'baile', cover: 'baile', start: 16, mins: 90, name: t('Bailar|Dancing|Danser'), title: t('Sal a bailar: {0}|Go dancing: {0}|Sortez danser : {0}'),
+        text: t('Baile en la calle, sin cover y sin pena. Se aprende mirando y preguntando.|Street dancing with no cover and no shame. You learn by watching and asking.|Danse de rue, sans entrée ni gêne. On apprend en regardant et en demandant.'),
+        steps: [t('Mira dos canciones desde la orilla y cuenta el ritmo con el pie.|Watch two songs from the edge and count the beat with your foot.|Regardez deux morceaux depuis le bord et battez le rythme du pied.'), t('Pide una pieza con respeto: «¿bailamos?». Si dicen que no, sonríe y prueba con otra persona.|Ask politely for a dance. If they say no, smile and try someone else.|Invitez avec respect. Si la réponse est non, souriez et essayez avec quelqu’un d’autre.'), t('Empieza con pasos pequeños. Nadie califica: casi todos vinieron a pasarla bien.|Start with small steps. Nobody’s grading: almost everyone came to have fun.|Commencez par de petits pas. Personne ne note : presque tous sont là pour s’amuser.'), t('Deja unas monedas a los músicos o al sonidero si pasan el sombrero.|Leave some coins for the musicians or DJ if they pass the hat.|Laissez quelques pièces aux musiciens ou au sonidero s’ils passent le chapeau.')],
+        bring: [t('Zapatos que resbalen un poco|Shoes that slide a little|Des chaussures qui glissent un peu'), t('Agua|Water|De l’eau'), t('Monedas|Coins|Des pièces'), t('Lo mínimo en los bolsillos|As little as possible in your pockets|Le minimum dans les poches')],
+        places: ['danzon', 'kiosco', 'esquinabaile'] },
+    { id: 'cine', cover: 'teatro', start: 19, mins: 110, name: t('Cine al aire libre|Open-air cinema|Ciné en plein air'), title: t('Noche de cine: {0}|Movie night: {0}|Soirée ciné : {0}'),
+        text: t('Película gratis, pasto y cielo. Solo hay que llegar antes que los demás.|A free film, grass and sky. You just have to get there before everyone else.|Un film gratuit, de l’herbe et le ciel. Il suffit d’arriver avant les autres.'),
+        steps: [t('Revisa la cartelera del día: a veces se suspende por lluvia.|Check the day’s listings: rain sometimes cancels it.|Vérifiez le programme du jour : la pluie annule parfois la séance.'), t('Llega media hora antes y aparta un lugar al centro, no pegado a la pantalla.|Arrive half an hour early and claim a central spot, not right by the screen.|Arrivez une demi-heure avant et prenez une place au centre, pas collée à l’écran.'), t('Al terminar, comenten la escena que más les gustó camino al metro Coyoacán.|Afterwards, talk about your favorite scene on the way to Coyoacán metro.|À la fin, parlez de votre scène préférée en allant au métro Coyoacán.')],
+        bring: [t('Cobija y suéter|Blanket and sweater|Couverture et pull'), t('Botana|Snacks|De quoi grignoter'), t('Cojín|A cushion|Un coussin')],
+        places: ['forocineteca'] },
+    { id: 'ninos', cover: 'familia', start: 11, mins: 120, name: t('Con niñas y niños|With kids|Avec des enfants'), title: t('Mañana en familia: {0}|Family morning: {0}|Matinée en famille : {0}'),
+        text: t('Un plan corto, con misión incluida, para que nadie diga «¿ya nos vamos?».|A short plan with a mission built in, so no one asks “can we go now?”.|Un plan court, avec mission incluse, pour que personne ne demande « on rentre ? ».'),
+        steps: [t('Dales una misión antes de entrar: encontrar tres cosas rojas, un animal y algo muy antiguo.|Give them a mission before going in: find three red things, an animal and something very old.|Donnez-leur une mission avant d’entrer : trouver trois choses rouges, un animal et quelque chose de très ancien.'), t('Alterna veinte minutos de ver con diez de correr.|Alternate twenty minutes of looking with ten of running.|Alternez vingt minutes de visite et dix de course.'), t('Acuerden un punto de encuentro por si alguien se separa.|Agree on a meeting point in case someone gets separated.|Fixez un point de rencontre au cas où quelqu’un s’éloigne.'), t('Termina antes de la hora de comer, cuando todavía quieren más.|Finish before lunchtime, while they still want more.|Terminez avant le déjeuner, quand ils en veulent encore.')],
+        bring: [t('Agua y fruta|Water and fruit|Eau et fruits'), t('Muda de ropa|Change of clothes|Vêtements de rechange'), t('Toallitas|Wet wipes|Lingettes'), t('Cuaderno y colores|Notebook and crayons|Carnet et crayons')],
+        places: ['zoologico', 'venados', 'planetario', 'anfibium', 'cenart', 'telegrafo', 'biodiversidad', 'aragon'] },
+    { id: 'dibujar', cover: 'arte', start: 11, mins: 90, name: t('Dibujar|Sketching|Dessiner'), title: t('A dibujar: {0}|Let’s sketch: {0}|Dessiner : {0}'),
+        text: t('No hay que saber dibujar. Hay que sentarse y mirar más de lo normal.|You don’t need to know how to draw. You need to sit and look more than usual.|Pas besoin de savoir dessiner. Il faut s’asseoir et regarder plus que d’habitude.'),
+        steps: [t('Elige un solo motivo: una ventana, un árbol o una persona quieta.|Pick one subject: a window, a tree or someone sitting still.|Choisissez un seul sujet : une fenêtre, un arbre ou une personne immobile.'), t('Haz tres dibujos de un minuto sin borrar y luego uno de veinte.|Do three one-minute drawings without erasing, then one of twenty.|Faites trois dessins d’une minute sans gommer, puis un de vingt.'), t('Escribe la fecha, el lugar y un sonido que escuchaste.|Write the date, the place and a sound you heard.|Notez la date, le lieu et un son entendu.'), t('Intercambien cuadernos y regálense un dibujo.|Swap notebooks and give each other a drawing.|Échangez vos carnets et offrez-vous un dessin.')],
+        bring: [t('Cuaderno y lápiz|Notebook and pencil|Carnet et crayon'), t('Acuarelas de viaje, si tienes|Travel watercolors, if you have them|Aquarelles de voyage, si vous en avez'), t('Algo para sentarte|Something to sit on|De quoi s’asseoir')],
+        places: ['acuarela', 'franciscososa', 'islas', 'kiosco', 'alameda', 'parquemexico', 'ohira'] },
+    { id: 'naturaleza', cover: 'parque', start: 9, mins: 90, name: t('Aves y naturaleza|Birds and nature|Oiseaux et nature'), title: t('A buscar aves: {0}|Birdwatching: {0}|Observer les oiseaux : {0}'),
+        text: t('La ciudad tiene cientos de especies de aves. Temprano y en silencio se dejan ver.|The city has hundreds of bird species. Early and quietly, they let themselves be seen.|La ville compte des centaines d’espèces d’oiseaux. Tôt et en silence, elles se laissent voir.'),
+        steps: [t('Llega lo más temprano que puedas: antes de las diez cantan más.|Arrive as early as you can: they sing more before ten.|Arrivez le plus tôt possible : ils chantent davantage avant dix heures.'), t('Quédate quieto cinco minutos junto a agua o árboles altos y cuenta cuántos cantos distintos oyes.|Stand still for five minutes by water or tall trees and count the different calls.|Restez immobile cinq minutes près de l’eau ou de grands arbres et comptez les chants différents.'), t('Anota color, tamaño y lo que hacía cada ave. Una app de identificación ayuda con el nombre.|Note color, size and what each bird was doing. An ID app helps with the name.|Notez couleur, taille et comportement. Une application d’identification aide pour le nom.'), t('No les des de comer ni te acerques a los nidos.|Don’t feed them or approach nests.|Ne les nourrissez pas et n’approchez pas des nids.')],
+        bring: [t('Binoculares, si tienes|Binoculars, if you have them|Jumelles, si vous en avez'), t('Ropa de colores discretos|Muted clothing|Vêtements discrets'), t('Agua|Water|De l’eau')],
+        places: ['viveros', 'jardinchap', 'bosquetlalpan', 'botanico', 'bicentenario', 'aragon', 'escultorico'] },
+    { id: 'leer', cover: 'cafe', start: 16, mins: 90, name: t('Leer y descansar|Reading and resting|Lire et se reposer'), title: t('Tarde de lectura: {0}|Reading afternoon: {0}|Après-midi lecture : {0}'),
+        text: t('Una cita contigo, o con alguien que también sepa estar en silencio.|A date with yourself, or with someone who also enjoys silence.|Un rendez-vous avec soi, ou avec quelqu’un qui aime aussi le silence.'),
+        steps: [t('Elige el asiento antes que el libro: luz de lado y espalda apoyada.|Choose the seat before the book: side light and back support.|Choisissez la place avant le livre : lumière de côté et dos appuyé.'), t('Lee el primer capítulo de tres libros y quédate con el que no puedas soltar.|Read the first chapter of three books and keep the one you can’t put down.|Lisez le premier chapitre de trois livres et gardez celui que vous ne pouvez pas lâcher.'), t('Si van dos, léanse un párrafo en voz baja.|If there are two of you, read each other a paragraph quietly.|À deux, lisez-vous un paragraphe à voix basse.')],
+        bring: [t('Un libro|A book|Un livre'), t('Audífonos|Headphones|Écouteurs'), t('Suéter|Sweater|Un pull')],
+        places: ['vasconcelos', 'audiorama', 'castellanos', 'hundido', 'fonoteca'] },
+    { id: 'fotos', cover: 'portada', start: 16, mins: 60, name: t('Tomar fotos|Photography|Photo'), title: t('Sesión de fotos: {0}|Photo session: {0}|Séance photo : {0}'),
+        text: t('Con el teléfono basta. La diferencia la hacen la luz y la paciencia.|Your phone is enough. Light and patience make the difference.|Le téléphone suffit. La lumière et la patience font la différence.'),
+        steps: [t('Limpia el lente y toma primero el lugar vacío, sin nadie.|Clean the lens and first shoot the place empty.|Nettoyez l’objectif et prenez d’abord le lieu vide.'), t('Busca líneas: escaleras, columnas o caminos que lleven la mirada a la persona.|Look for lines: stairs, columns or paths that lead the eye to the person.|Cherchez des lignes : escaliers, colonnes ou allées qui guident le regard vers la personne.'), t('Haz una foto de lejos, una de cerca y una de detalle. Con esas tres cuentas la historia.|Take one wide, one close and one detail shot. Those three tell the story.|Faites une photo de loin, une de près et un détail. Ces trois-là racontent l’histoire.'), t('Pregunta antes de usar tripié o de retratar a desconocidos.|Ask before using a tripod or photographing strangers.|Demandez avant d’utiliser un trépied ou de photographier des inconnus.')],
+        bring: [t('Batería cargada|A charged battery|Batterie chargée'), t('Un paño para el lente|A lens cloth|Un chiffon pour l’objectif'), t('Ropa de un solo color|Solid-color clothes|Vêtements unis')],
+        places: ['postal', 'iturbide', 'islas', 'vasconcelos', 'kiosco', 'ohira', 'escultorico', 'plazario', 'bellasartes'] },
+    { id: 'caminar', cover: 'amigos', start: 17, mins: 60, name: t('Caminatas|Walks|Balades'), title: t('A caminar: {0}|Let’s walk: {0}|À pied : {0}'),
+        text: t('Caminar sin destino también es un plan. Estas calles lo hacen fácil.|Walking with no destination is a plan too. These streets make it easy.|Marcher sans but est aussi un plan. Ces rues rendent cela facile.'),
+        steps: [t('Camina la primera media hora sin mapa y dobla donde haya sombra.|Walk the first half hour without a map and turn wherever there’s shade.|Marchez la première demi-heure sans plan et tournez là où il y a de l’ombre.'), t('Levanta la vista: los mejores detalles están arriba de las puertas.|Look up: the best details are above the doors.|Levez les yeux : les plus beaux détails sont au-dessus des portes.'), t('Cada quien elige su casa favorita y explica por qué viviría ahí.|Each person picks a favorite house and explains why they’d live there.|Chacun choisit sa maison préférée et explique pourquoi il y vivrait.')],
+        bring: [t('Zapatos cómodos|Comfortable shoes|Chaussures confortables'), t('Agua|Water|De l’eau'), t('Algo ligero para el aire|A light layer|Une veste légère')],
+        places: ['amsterdam', 'franciscososa', 'santodomingo', 'plazario', 'alameda', 'tlatelolco', 'rejas'] },
+    { id: 'moverse', cover: 'parque', start: 8, mins: 60, name: t('Correr y estirarse|Running and stretching|Courir et s’étirer'), title: t('A moverse: {0}|Get moving: {0}|Bouger : {0}'),
+        text: t('Una hora de ejercicio con árboles en lugar de espejos.|An hour of exercise with trees instead of mirrors.|Une heure d’exercice avec des arbres à la place des miroirs.'),
+        steps: [t('Camina cinco minutos para entrar en calor y luego alterna dos minutos de trote con uno de caminata.|Walk five minutes to warm up, then alternate two minutes jogging with one walking.|Marchez cinq minutes pour vous échauffer, puis alternez deux minutes de trot et une de marche.'), t('Ve a un ritmo en el que puedas platicar: la ciudad está a 2,240 metros y se nota.|Keep a pace at which you can talk: the city is at 2,240 meters and you’ll feel it.|Gardez un rythme où vous pouvez parler : la ville est à 2 240 mètres et cela se sent.'), t('Estira piernas y espalda en el pasto antes de irte.|Stretch legs and back on the grass before leaving.|Étirez jambes et dos sur l’herbe avant de partir.')],
+        bring: [t('Tenis|Running shoes|Baskets'), t('Agua|Water|De l’eau'), t('Gorra|Cap|Casquette')],
+        places: ['viveros', 'bosquetlalpan', 'segunda', 'parquemexico', 'sexenal', 'bicentenario'] },
+    { id: 'rodar', cover: 'amigos', start: 10, mins: 90, name: t('Bici y patines|Bikes and skates|Vélo et patins'), title: t('A rodar: {0}|Let’s ride: {0}|En roues : {0}'),
+        text: t('Sin coches o lejos de ellos. Sirve igual con bici, patines o patineta.|Without cars, or far from them. Works with a bike, skates or a board.|Sans voitures, ou loin d’elles. À vélo, en patins ou en skate.'),
+        steps: [t('Revisa llantas y frenos antes de salir, no al llegar.|Check tires and brakes before leaving, not on arrival.|Vérifiez pneus et freins avant de partir, pas en arrivant.'), t('Ve por la derecha y avisa con la voz cuando rebases.|Keep right and call out when you pass.|Tenez la droite et prévenez à voix haute en dépassant.'), t('Marca una parada a la mitad para tomar agua y volver sin prisa.|Set a halfway stop for water and head back slowly.|Prévoyez une pause à mi-parcours pour boire, puis revenez sans hâte.')],
+        bring: [t('Casco|Helmet|Casque'), t('Candado|Lock|Antivol'), t('Agua|Water|De l’eau')],
+        places: ['reformabici', 'tezozomoc', 'aragon'] },
+    { id: 'mercado', cover: 'mercado', start: 11, mins: 75, name: t('Mercados y tianguis|Markets|Marchés'), title: t('A explorar: {0}|Let’s explore: {0}|À explorer : {0}'),
+        text: t('Entrar no cuesta. El reto es salir con una historia y no con diez bolsas.|Getting in is free. The challenge is leaving with a story, not ten bags.|L’entrée est gratuite. Le défi : repartir avec une histoire, pas dix sacs.'),
+        steps: [t('Da una vuelta completa sin comprar y ubica lo que te gustó.|Do a full lap without buying and note what you liked.|Faites un tour complet sans acheter et repérez ce qui vous a plu.'), t('Jueguen al tope: cada quien tiene $50 y veinte minutos para encontrar el mejor regalo.|Play the limit game: everyone has $50 and twenty minutes to find the best gift.|Jouez au défi : chacun a 50 $ et vingt minutes pour trouver le meilleur cadeau.'), t('Pregunta quién lo hizo y cómo. Es la mejor parte y no cuesta.|Ask who made it and how. It’s the best part and it’s free.|Demandez qui l’a fait et comment. C’est le meilleur moment, et c’est gratuit.')],
+        bring: [t('Efectivo en billetes chicos|Cash in small bills|Du liquide en petites coupures'), t('Bolsa de tela|Cloth bag|Un sac en tissu')],
+        places: ['jamaica', 'ciudadela', 'lagunilla', 'sullivan', 'bazarsabado'] },
+    { id: 'atardecer', cover: 'pareja', start: 17, mins: 60, name: t('Atardeceres|Sunsets|Couchers de soleil'), title: t('Atardecer: {0}|Sunset: {0}|Coucher de soleil : {0}'),
+        text: t('El plan romántico más barato de la ciudad: llegar a tiempo y sentarse.|The city’s cheapest romantic plan: be on time and sit down.|Le plan romantique le moins cher de la ville : arriver à l’heure et s’asseoir.'),
+        steps: [t('Busca la hora de la puesta de sol y llega cuarenta minutos antes.|Look up sunset time and arrive forty minutes early.|Cherchez l’heure du coucher et arrivez quarante minutes avant.'), t('Siéntate viendo al poniente, con árboles o edificios al frente para que haya silueta.|Sit facing west, with trees or buildings in front for a silhouette.|Asseyez-vous face à l’ouest, avec des arbres ou des immeubles devant pour la silhouette.'), t('Quédate diez minutos después de que se meta: es cuando el cielo se pone mejor.|Stay ten minutes after it sets: that’s when the sky is at its best.|Restez dix minutes après : c’est là que le ciel est le plus beau.')],
+        bring: [t('Suéter|Sweater|Un pull'), t('Una canción para compartir|A song to share|Une chanson à partager')],
+        places: ['islas', 'parquemexico', 'lincoln', 'monumento', 'alameda'] },
+];
+exports.ACTIVITIES = exports.KINDS.flatMap((kind) => kind.places.map((placeId) => { const p = (0, catalog_1.placeById)(placeId); return { id: `${kind.id}-${placeId}`, kind, placeId, title: kind.title[0].replace('{0}', p.name), free: (0, engine_1.isFree)(p) }; }));
+const activityById = (id) => exports.ACTIVITIES.find((a) => a.id === id);
+exports.activityById = activityById;
+const activitiesAt = (placeId) => exports.ACTIVITIES.filter((a) => a.placeId === placeId);
+exports.activitiesAt = activitiesAt;
+/** Textos propios para el diccionario. */
+exports.ACTIVITY_ROWS = exports.KINDS.flatMap((k) => [k.name, k.title, k.text, ...k.steps, ...k.bring]);
+/** Primer día en que el lugar abre a la hora buena, a partir de la fecha pedida. */
+function dayFor(a, from, now = new Date()) {
+    const p = (0, catalog_1.placeById)(a.placeId), today = (0, format_1.isoDate)(now), d = new Date(`${from < today ? today : from}T12:00:00`);
+    for (let i = 0; i < 15; i++, d.setDate(d.getDate() + 1)) {
+        const date = (0, format_1.isoDate)(d), h = (0, engine_1.hoursOn)(p, date);
+        if (!h || (a.kind.days && !a.kind.days.includes(d.getDay())))
+            continue;
+        // El baile del quiosco es de domingo.
+        if (a.kind.id === 'baile' && a.placeId === 'kiosco' && d.getDay() !== 0)
+            continue;
+        const late = h[1] - Math.min(p.mins, a.kind.mins), want = Math.max(h[0], Math.min(a.kind.start * 60, late)), soon = now.getHours() * 60 + now.getMinutes() + 30;
+        const start = date === today ? Math.max(want, Math.ceil(soon / 15) * 15) : want;
+        if (start <= late)
+            return { date, start };
+    }
+    return null;
+}
+/** Plan alrededor de la actividad. Si el lugar es gratis, lo demás también lo es. */
+function planActivity(a, r, now = new Date()) {
+    const p = (0, catalog_1.placeById)(a.placeId), day = dayFor(a, r.date, now);
+    if (!day)
+        return null;
+    const near = (0, engine_1.km)(catalog_1.ZONES[p.zone], p) <= engine_1.TRANSPORT.pie.maxKm * 0.9;
+    const req = { ...r, zone: p.zone, date: day.date, when: 'finde', start: Math.max(0, day.start - (near ? 15 : 30)), minutes: Math.max(150, a.kind.mins + 90), transport: near ? 'pie' : 'publico', maxKm: near ? 2 : 10,
+        budget: a.free ? (near ? 0 : r.people * 40) : r.budget, budgetMode: a.free ? 'total' : r.budgetMode };
+    delete req.finishWith;
+    delete req.finishBar;
+    const base = (0, engine_1.planWith)(p, req), own = (s) => ({ placeId: s.placeId, locked: s.locked, ...(s.placeId === p.id ? { mins: a.kind.mins } : {}) });
+    // Primero con compañía, luego solo la actividad; gana lo que no choque con nada.
+    const tries = [(0, engine_1.reflow)(base, base.stops.map(own), { ...req, minutes: 600 }), (0, engine_1.reflow)(base, [own({ placeId: p.id, locked: true })], { ...req, minutes: 600 }), base];
+    const best = tries.find((x) => !x.issues.length) ?? tries.reduce((x, y) => (y.issues.length < x.issues.length ? y : x));
+    return { ...best, id: `act-${a.id}-${day.date}`, title: a.title };
+}
+
+},
+"apps/mobile/src/core/feed.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.bandOf = exports.titleOf = exports.TWICE = exports.WORD = exports.PRICES = exports.MOMENTS = void 0;
+exports.sound = sound;
+exports.compose = compose;
+exports.everySet = everySet;
+exports.feed = feed;
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const engine_1 = require("apps/mobile/src/core/engine.js");
+exports.MOMENTS = {
+    manana: { label: 'Mañana', start: 600, minutes: 360 }, tarde: { label: 'Tarde', start: 840, minutes: 360 }, noche: { label: 'Noche', start: 1110, minutes: 390 },
+};
+exports.PRICES = { gratis: 'Gratis', 200: 'Hasta $200', 500: '$200 a $500', mas: 'Más de $500' };
+/** Palabra con la que se nombra cada parada en el título. */
+exports.WORD = { cultura: 'arte', parque: 'parque', comida: 'comida', cafe: 'café', noche: 'bar', musica: 'música', show: 'función', aventura: 'paseo', bazar: 'mercado', juegos: 'juegos', taller: 'taller' };
+/** Solo arte y parque pueden repetirse en un plan. */
+exports.TWICE = { cultura: 'mucho arte', parque: 'dos parques' };
+const ORDER = { taller: 1, cultura: 1, parque: 2, aventura: 2, bazar: 2, juegos: 3, comida: 4, cafe: 5, show: 6, musica: 7, noche: 8 };
+const ONCE = ['comida', 'cafe', 'noche', 'show', 'musica', 'juegos', 'taller', 'bazar', 'aventura'];
+const LINK = 2.5;
+/** Nombra el plan: «Arte, parque y café». */
+const titleOf = (cats) => { const w = cats.filter((c, i) => cats.indexOf(c) === i).map((c) => (cats.indexOf(c) === cats.lastIndexOf(c) ? exports.WORD[c] : exports.TWICE[c] ?? exports.WORD[c])), s = w.length === 1 ? w[0] : `${w.slice(0, -1).join(', ')} y ${w.at(-1)}`; return s[0].toUpperCase() + s.slice(1); };
+exports.titleOf = titleOf;
+const NEAR = new Map(catalog_1.PLACES.map((p) => [p.id, catalog_1.PLACES.filter((q) => q.id > p.id && (0, engine_1.km)(p, q) <= LINK)]));
+/** Combinación válida en papel: sin repetir comida, bar o función, y sin mezclar un lugar solemne con fiesta. */
+function sound(ps, m) {
+    if (ONCE.some((c) => ps.filter((p) => p.cat === c).length > 1) || (ps.length === 3 && ps.every((p) => p.cat === ps[0].cat)))
+        return false;
+    if (ps.some((p) => p.tags.includes('solemne')) && ps.some((p) => p.cat === 'noche' || p.cat === 'juegos' || p.cat === 'musica'))
+        return false;
+    return m === 'manana' ? !ps.some((p) => p.cat === 'noche') : m === 'noche' ? !ps.some((p) => p.cat === 'parque' && p.close <= 1110) : true;
+}
+const sortFor = (ps, m) => [...ps].sort((a, b) => (m === 'manana' && a.cat === 'cafe' ? -1 : m === 'manana' && b.cat === 'cafe' ? 1 : ORDER[a.cat] - ORDER[b.cat] || a.close - b.close));
+/** El plan completo, o null si algo no cuadra: horario, distancia, compañía. */
+function compose(set, m, r) {
+    if (!sound(set, m) || set.some((p) => !(0, engine_1.hoursOn)(p, r.date)))
+        return null;
+    const ps = sortFor(set, m), first = ps[0], M = exports.MOMENTS[m], legs = [(0, engine_1.km)(catalog_1.ZONES[first.zone], first), ...ps.slice(1).map((p, i) => (0, engine_1.km)(ps[i], p))];
+    if (Math.max(...legs.slice(1), 0) > LINK)
+        return null;
+    const req = { ...r, zone: first.zone, when: 'finde', start: M.start, minutes: M.minutes, budget: null, transport: Math.max(...legs) <= 1.9 ? 'pie' : m === 'noche' ? 'app' : 'publico' };
+    delete req.finishWith;
+    delete req.finishBar;
+    const p = (0, engine_1.reflow)((0, engine_1.emptyPlan)(req, ''), ps.map((x) => ({ placeId: x.id, locked: false })));
+    return p.issues.length ? null : { ...p, id: `cat-${m}-${r.date}-${ps.map((x) => x.id).join('.')}`, title: (0, exports.titleOf)(ps.map((x) => x.cat)) };
+}
+const bandOf = (p) => { const each = p.total / p.request.people; return p.activityCost === 0 ? 'gratis' : each <= 200 ? '200' : each <= 500 ? '500' : 'mas'; };
+exports.bandOf = bandOf;
+const fits = (ps, f) => (!f.zone || ps.every((p) => p.zone === f.zone)) && (f.price !== 'gratis' || ps.every((p) => p.price === 0 || p.freeDays?.length || p.freeSunday)) && (f.company !== 'pareja' || ps.some((p) => p.tags.includes('romantico')));
+/** Todas las parejas y tríos cercanos. `each` recibe cada uno; se usa para contar y para probar. */
+function everySet(each) {
+    const all = new Map(catalog_1.PLACES.map((p) => [p.id, [...(NEAR.get(p.id) ?? []), ...catalog_1.PLACES.filter((q) => q.id < p.id && (0, engine_1.km)(p, q) <= LINK)]]));
+    const seen = new Set();
+    for (const a of catalog_1.PLACES)
+        for (const b of all.get(a.id)) {
+            if (b.id > a.id)
+                each([a, b]);
+            // Trío conectado por b: a-b y b-c quedan cerca.
+            for (const c of all.get(b.id)) {
+                if (c.id === a.id)
+                    continue;
+                const ids = [a.id, b.id, c.id].sort().join('.');
+                if (!seen.has(ids)) {
+                    seen.add(ids);
+                    each([a, b, c]);
+                }
+            }
+        }
+}
+/** Azar repetible. */
+const rnd = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+/** Siguiente página del catálogo. `seen` evita repetir; menos resultados de los pedidos significa que ya casi no hay más. */
+function feed(f, r, n, seen, seed) {
+    const go = rnd(seed), out = [], base = { ...r, date: f.date, company: f.company ?? 'amigos', accessible: r.accessible, rain: false };
+    const pool = catalog_1.PLACES.filter((p) => fits([p], { ...f, company: null }) && (0, engine_1.hoursOn)(p, f.date)), ms = f.moment ? [f.moment] : Object.keys(exports.MOMENTS), used = new Map();
+    if (pool.length < 2)
+        return out;
+    for (let i = 0; i < 9000 && out.length < n; i++) {
+        const a = pool[Math.floor(go() * pool.length)], close = pool.filter((p) => p.id !== a.id && (0, engine_1.km)(a, p) <= LINK);
+        if (!close.length || (used.get(a.id) ?? 0) > 1)
+            continue;
+        const b = close[Math.floor(go() * close.length)], c = close[Math.floor(go() * close.length)], set = c.id === b.id || go() < 0.12 ? [a, b] : [a, b, c], m = ms[Math.floor(go() * ms.length)];
+        const key = m + set.map((p) => p.id).sort().join('.');
+        if (seen.has(key) || !fits(set, f) || set.some((p) => (used.get(p.id) ?? 0) > 1))
+            continue;
+        const plan = compose(set, m, base);
+        if (!plan || (f.price && (0, exports.bandOf)(plan) !== f.price))
+            continue;
+        seen.add(key);
+        set.forEach((p) => used.set(p.id, (used.get(p.id) ?? 0) + 1));
+        out.push(plan);
+    }
+    return out;
+}
+
+},
+"apps/mobile/src/core/details.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.DETAIL_IDS = exports.DETAIL_ROWS = exports.detailOf = void 0;
+/** Descripción larga de cada lugar: qué vas a encontrar y cómo aprovecharlo. id|es|en|fr. Texto propio. */
+const ROWS = `
+bellasartes|El exterior es de mármol y estilo art nouveau; el interior, de líneas art déco. Por dentro hay dos pisos de murales que se recorren sin prisa, y la sala principal guarda un telón de cristales de colores con los volcanes. Entra por los murales y cierra con un café frente a la Alameda.|Outside it is Art Nouveau marble; inside, Art Deco lines. Two floors of murals reward a slow visit, and the main hall keeps a stained-glass curtain showing the volcanoes. Start with the murals and finish with coffee facing the Alameda.|Dehors, du marbre Art nouveau ; dedans, des lignes Art déco. Deux étages de fresques se parcourent sans hâte, et la grande salle conserve un rideau de verre coloré montrant les volcans. Commencez par les fresques et finissez par un café face à l’Alameda.
+alameda|Es el parque público más antiguo de la ciudad y un buen punto para empezar o terminar cualquier plan en el Centro. Hay música, puestos y gente a toda hora; a los lados tienes Bellas Artes, el Franz Mayer y el Museo Kaluz.|It’s the city’s oldest public park and a good place to start or end any downtown plan. There’s music, stalls and people at all hours, with Bellas Artes, Franz Mayer and Museo Kaluz right beside it.|C’est le plus ancien parc public de la ville, idéal pour commencer ou finir une sortie dans le Centre. Musique, stands et passants à toute heure, avec Bellas Artes, le Franz Mayer et le musée Kaluz tout autour.
+templo|Caminas entre los restos del templo principal de los mexicas y después ves lo que salió de ahí: máscaras, ofrendas y el monolito de la diosa Tlaltecuhtli. Calcula hora y media para no correr en las salas.|You walk through the remains of the Mexica’s main temple, then see what came out of it: masks, offerings and the monolith of the goddess Tlaltecuhtli. Allow an hour and a half so you don’t rush the rooms.|On marche parmi les restes du grand temple mexica, puis on découvre ce qui en est sorti : masques, offrandes et le monolithe de la déesse Tlaltecuhtli. Comptez une heure et demie pour ne pas courir.
+torre|Desde arriba se entiende la ciudad: Bellas Artes a tus pies, Reforma al poniente y, si el aire está limpio, los volcanes al fondo. Es un plan corto que combina bien con una cena en el Centro.|From up here the city makes sense: Bellas Artes at your feet, Reforma to the west and, on a clear day, the volcanoes behind. It’s a short stop that pairs well with dinner downtown.|D’en haut, la ville s’explique : Bellas Artes à vos pieds, Reforma à l’ouest et, par temps clair, les volcans au fond. Un arrêt court qui va bien avec un dîner dans le Centre.
+moro|La fila avanza rápido y el olor a canela llega hasta la calle. Pide churros con azúcar y un chocolate para sopear; hay versiones más espesas y más ligeras. Sirve igual para desayunar que para cerrar la noche.|The line moves fast and the cinnamon reaches the street. Order sugared churros and a hot chocolate to dip them in, thick or light. It works for breakfast and for the end of the night.|La file avance vite et l’odeur de cannelle arrive jusqu’à la rue. Prenez des churros au sucre et un chocolat, épais ou léger, pour les tremper. Parfait au petit-déjeuner comme en fin de nuit.
+tacuba|Un comedor de techos altos y vitrales donde las meseras todavía usan uniforme de moño blanco. La carta es un repaso de cocina tradicional: tamales, enchiladas y pan dulce para la sobremesa.|A high-ceilinged dining room with stained glass, where waitresses still wear white-bow uniforms. The menu is a tour of traditional cooking: tamales, enchiladas and sweet bread to linger over.|Une salle aux hauts plafonds et vitraux, où les serveuses portent encore l’uniforme à nœud blanc. La carte passe en revue la cuisine traditionnelle : tamales, enchiladas et pain sucré pour prolonger.
+azul|Se come en un patio colonial lleno de árboles, con velas al caer la noche. Es buena opción para probar moles y platillos regionales en un lugar tranquilo a unas calles del Zócalo.|You eat in a colonial courtyard full of trees, lit by candles after dark. A good choice for trying moles and regional dishes somewhere calm, a few blocks from the Zócalo.|On mange dans une cour coloniale pleine d’arbres, éclairée aux bougies le soir. Un bon choix pour goûter moles et plats régionaux au calme, à quelques rues du Zócalo.
+tenampa|Está sobre la Plaza Garibaldi y la música no para: los mariachis tocan mesa por mesa. Pregunta el precio por canción antes de pedirla y comparte la cuenta entre varios.|It sits on Plaza Garibaldi and the music never stops: mariachis play table by table. Ask the price per song before you request one, and split it among the group.|Sur la place Garibaldi, la musique ne s’arrête jamais : les mariachis jouent de table en table. Demandez le prix par chanson avant d’en commander une et partagez la note.
+ciudadela|Textiles, plata, barro, máscaras y juguetes de muchos estados en un mismo lugar. Recórrelo completo antes de comprar: los precios cambian de un puesto a otro.|Textiles, silver, pottery, masks and toys from many states in one place. Walk all of it before you buy: prices vary from stall to stall.|Textiles, argent, poterie, masques et jouets de nombreux États au même endroit. Faites le tour avant d’acheter : les prix varient d’un stand à l’autre.
+monumento|La estructura iba a ser un palacio legislativo y terminó como el arco más grande de la ciudad. Arriba hay mirador; abajo, una plaza con fuentes donde la gente patina y se sienta a ver pasar la tarde.|It was meant to be a legislative palace and ended up as the city’s biggest arch. There’s a lookout on top and, below, a plaza with fountains where people skate and watch the evening go by.|Ce devait être un palais législatif ; c’est devenu le plus grand arc de la ville. Un belvédère en haut et, en bas, une place avec des fontaines où l’on patine et regarde passer la soirée.
+parquemexico|Bancas que parecen troncos, un estanque y el Foro Lindbergh con sus columnas. Por la mañana es de corredores y perros; por la tarde, de patinetas, clases de baile y parejas con helado.|Benches shaped like logs, a pond and the columned Lindbergh Forum. Mornings belong to runners and dogs; afternoons, to skateboards, dance classes and couples with ice cream.|Des bancs en forme de troncs, un étang et le Foro Lindbergh à colonnes. Le matin, coureurs et chiens ; l’après-midi, skates, cours de danse et couples avec une glace.
+mercadoroma|Cada quien pide lo que quiera y todos comen en la misma mesa, así que resuelve grupos con gustos distintos. Da una vuelta completa antes de decidir y guarda espacio para el postre.|Everyone orders what they like and eats at the same table, so it solves groups with different tastes. Do a full lap before deciding and save room for dessert.|Chacun commande ce qu’il veut et tout le monde mange à la même table : idéal pour les groupes aux goûts différents. Faites un tour complet avant de choisir et gardez de la place pour le dessert.
+tovar|La casa quedó como la dejó un historiador y coleccionista: muebles, pinturas y objetos en su sitio. Se ve en menos de una hora y el jardín de atrás es un respiro en plena Roma.|The house remains as its owner, a historian and collector, left it: furniture, paintings and objects in place. It takes under an hour, and the back garden is a breather in the middle of Roma.|La maison est restée telle que l’a laissée son propriétaire, historien et collectionneur : meubles, tableaux et objets à leur place. Moins d’une heure, avec un jardin paisible au cœur de la Roma.
+morocondesa|La misma receta del Centro en un local luminoso, con mesas afuera. Pide para llevar y cómetelos en una banca del Parque México.|The downtown recipe in a bright corner shop with outdoor tables. Get them to go and eat on a bench in Parque México.|La recette du Centre dans un local lumineux avec tables dehors. Prenez-les à emporter et mangez-les sur un banc du Parque México.
+frida|Se ven el caballete, la cama con espejo, los corsés y la cocina de azulejos. El espacio es chico y las entradas van por horario: llega diez minutos antes y deja la tarde libre para Coyoacán.|You see the easel, the bed with its mirror, the corsets and the tiled kitchen. The space is small and entry is timed: arrive ten minutes early and keep the afternoon free for Coyoacán.|On y voit le chevalet, le lit au miroir, les corsets et la cuisine carrelée. L’espace est petit et l’entrée à heure fixe : arrivez dix minutes avant et gardez l’après-midi pour Coyoacán.
+centenario|Aquí se junta todo Coyoacán: globos, organilleros, artesanía y familias enteras. Compra una nieve, busca una banca cerca de la fuente y cruza después a la parroquia de San Juan Bautista.|All of Coyoacán gathers here: balloons, organ grinders, crafts and whole families. Grab an ice cream, find a bench by the fountain and then cross to the church of San Juan Bautista.|Tout Coyoacán s’y retrouve : ballons, orgues de Barbarie, artisanat et familles entières. Prenez une glace, un banc près de la fontaine, puis traversez vers l’église San Juan Bautista.
+mercadocoy|Las tostadas son la parada obligada: cochinita, pata, ceviche o tinga. Alrededor hay jugos, disfraces, flores y dulces; ve con hambre y con efectivo.|The tostadas are the must-stop: cochinita, trotter, ceviche or tinga. Around them you’ll find juices, costumes, flowers and sweets; come hungry and with cash.|Les tostadas sont l’arrêt obligé : cochinita, pied de porc, ceviche ou tinga. Autour, jus, costumes, fleurs et bonbons ; venez avec faim et du liquide.
+cineteca|Diez salas, librería, cafés y un jardín donde la gente se tira a platicar antes de la función. Muchas noches hay cine gratis en el foro al aire libre: lleva suéter y llega con tiempo para apartar pasto.|Ten theaters, a bookshop, cafés and a garden where people lie around before the film. Many nights there’s a free outdoor screening: bring a sweater and arrive early to claim some grass.|Dix salles, une librairie, des cafés et un jardin où l’on s’allonge avant la séance. Beaucoup de soirs, projection gratuite en plein air : prenez un pull et arrivez tôt pour votre coin d’herbe.
+anahuacalli|Parece una pirámide hecha para hoy: pasillos oscuros, piezas prehispánicas y una azotea con vista al sur. Rivera lo pensó como ciudad de las artes, y el jardín sigue siendo para quedarse.|It feels like a pyramid built for today: dark passages, pre-Hispanic pieces and a rooftop facing south. Rivera imagined it as a city of the arts, and the garden still invites you to stay.|On dirait une pyramide d’aujourd’hui : couloirs sombres, pièces préhispaniques et toit-terrasse vers le sud. Rivera l’imaginait comme une cité des arts, et le jardin invite toujours à rester.
+antropologia|Cada sala es una cultura: mexica, maya, Oaxaca, costa del Golfo. Es imposible verlo todo en un día; elige tres salas, empieza por la Mexica y sal a los jardines entre una y otra.|Each hall is a culture: Mexica, Maya, Oaxaca, the Gulf Coast. You can’t see it all in a day; pick three, start with the Mexica hall and step into the gardens in between.|Chaque salle est une culture : mexica, maya, Oaxaca, côte du Golfe. Impossible de tout voir en un jour ; choisissez-en trois, commencez par la salle mexica et sortez dans les jardins entre deux.
+castillo|La subida es una caminata de unos quince minutos y vale por la terraza. Adentro están los cuartos de Maximiliano y Carlota, carruajes y murales que resumen la historia del país.|It’s about a fifteen-minute walk uphill, and the terrace is worth it. Inside are Maximilian and Carlota’s rooms, carriages and murals that sum up the country’s history.|La montée prend une quinzaine de minutes et la terrasse en vaut la peine. À l’intérieur, les appartements de Maximilien et Charlotte, des carrosses et des fresques qui résument l’histoire du pays.
+tamayo|Salas amplias con luz natural y exposiciones que cambian varias veces al año. Está rodeado de bosque, así que se presta para llegar caminando desde Reforma y quedarse en el pasto al salir.|Spacious, naturally lit rooms with shows that change several times a year. It’s surrounded by the park, so walk in from Reforma and stay on the grass afterwards.|De vastes salles éclairées par la lumière naturelle et des expositions renouvelées plusieurs fois par an. Entouré par le bois : arrivez à pied depuis Reforma et restez sur l’herbe ensuite.
+lago|Puedes rentar una lancha, darle la vuelta caminando o solo sentarte en la orilla. Entre semana está mucho más tranquilo; el fin de semana hay botanas, globos y música.|Rent a boat, walk around it or just sit on the shore. Weekdays are much calmer; weekends bring snacks, balloons and music.|Louez une barque, faites le tour à pied ou asseyez-vous simplement au bord. En semaine, c’est bien plus calme ; le week-end, place aux encas, ballons et musique.
+soumaya|Seis niveles que se recorren mejor de arriba hacia abajo: sube en elevador y baja por la rampa. En el último piso están las esculturas de Rodin, con luz natural que entra por el techo.|Six levels best seen from the top down: take the elevator up and follow the ramp. Rodin’s sculptures are on the top floor, lit by daylight from the roof.|Six niveaux à parcourir de haut en bas : montez en ascenseur et redescendez par la rampe. Les sculptures de Rodin sont au dernier étage, éclairées par la lumière du toit.
+jumex|Las exposiciones cambian por completo cada temporada y a veces son muy arriesgadas. Está frente al Soumaya: con los dos tienes una tarde de arte completa sin pagar entrada.|Shows change completely each season and can be quite daring. It faces the Soumaya: together they make a full afternoon of art without paying admission.|Les expositions changent complètement chaque saison et osent parfois beaucoup. Face au Soumaya : à eux deux, un après-midi d’art complet sans payer l’entrée.
+pendulo|Se puede hojear un libro mientras llega el desayuno, entre plantas y luz de tragaluz. Algunos días hay música en vivo; en fin de semana conviene llegar temprano.|Flip through a book while breakfast arrives, among plants and skylight. Some days there’s live music; on weekends, come early.|On feuillette un livre en attendant le petit-déjeuner, entre plantes et verrière. Certains jours, musique live ; le week-end, venez tôt.
+trajineras|Se paga por trajinera y no por persona, así que entre más van, más barato sale. Hay música, comida y flores que se ofrecen de lancha a lancha: pregunta el precio antes de pedir.|You pay per boat, not per person, so the more you are, the cheaper it gets. Music, food and flowers are sold from boat to boat: ask the price before ordering.|On paie par barque et non par personne : plus on est nombreux, moins c’est cher. Musique, repas et fleurs se vendent de barque en barque : demandez le prix avant de commander.
+olmedo|La hacienda de La Noria reúne obra de Frida y Diego con jardines donde andan sueltos los pavorreales. Como reabrió hace poco, revisa qué salas están abiertas antes de cruzar la ciudad.|The La Noria hacienda combines work by Frida and Diego with gardens where peacocks roam. It reopened recently, so check which rooms are open before crossing town.|L’hacienda La Noria réunit des œuvres de Frida et Diego et des jardins où les paons se promènent. Réouverte récemment : vérifiez les salles accessibles avant de traverser la ville.
+parqueespana|Más abierto y silencioso que su vecino, con árboles grandes y juegos infantiles. Buen lugar para una pausa entre la Roma y la Condesa, o para empezar una caminata de cafés.|More open and quieter than its neighbor, with big trees and a playground. A good pause between Roma and Condesa, or the start of a coffee crawl.|Plus ouvert et plus calme que son voisin, avec de grands arbres et des jeux. Une bonne pause entre Roma et Condesa, ou le début d’une tournée des cafés.
+hundido|Está varios metros debajo de Insurgentes, así que el ruido se queda arriba. Hay una ruta con réplicas de piezas prehispánicas, un audiorama para leer y el reloj de flores en la entrada.|It sits several meters below Insurgentes, so the noise stays up there. There’s a trail of pre-Hispanic replicas, an audio garden for reading and the floral clock at the entrance.|Il se trouve plusieurs mètres sous Insurgentes : le bruit reste en haut. Un parcours de répliques préhispaniques, un jardin sonore pour lire et l’horloge fleurie à l’entrée.
+venados|Parque de familia: juegos, patines, elotes y una pequeña feria. Adentro está el planetario, así que con niñas y niños se arma la mañana completa sin salir de ahí.|A family park: playground, skates, corn on the cob and a small fair. The planetarium is inside, so with kids you have a whole morning in one place.|Un parc familial : jeux, patins, maïs grillé et petite fête foraine. Le planétarium est à l’intérieur : avec des enfants, la matinée est complète sur place.
+planetario|Un salón pequeño donde personas de la Sociedad Astronómica explican el cielo y responden preguntas. Los lugares son pocos: llega antes de la función.|A small room where members of the Astronomical Society explain the sky and answer questions. Seats are few: arrive before the session.|Une petite salle où des membres de la Société astronomique expliquent le ciel et répondent aux questions. Peu de places : arrivez avant la séance.
+viveros|Una vuelta al circuito son cerca de dos kilómetros de tierra roja bajo los árboles. Es vivero de verdad: produce plantas para la ciudad. Para comer, la plaza de Coyoacán queda a pie.|One lap of the loop is about two kilometers of red earth under the trees. It’s a working nursery that grows plants for the city. For food, Coyoacán’s square is a walk away.|Un tour du circuit fait environ deux kilomètres de terre rouge sous les arbres. C’est une vraie pépinière qui produit des plantes pour la ville. Pour manger, la place de Coyoacán est à pied.
+lincoln|Dos espejos de agua, esculturas y un pequeño teatro al aire libre. Alrededor hay restaurantes para todos los bolsillos de Polanco y Masaryk queda a unas calles.|Two reflecting pools, sculptures and a small open-air theater. Restaurants of every Polanco price range surround it and Masaryk is a few blocks away.|Deux bassins, des sculptures et un petit théâtre en plein air. Tout autour, des restaurants de toutes les gammes de Polanco ; Masaryk est à quelques rues.
+bicentenario|Sus jardines recrean desiertos, selvas y bosques, cada uno con sus plantas. Hay espacio para correr, prado para tirarse y un lago con patos; conviene llevar gorra.|Its gardens recreate deserts, jungles and forests, each with its plants. There’s room to run, lawns to lie on and a lake with ducks; bring a cap.|Ses jardins recréent déserts, jungles et forêts, chacun avec ses plantes. De l’espace pour courir, des pelouses pour s’allonger et un lac avec des canards ; prenez une casquette.
+sexenal|Un deportivo de barrio con arquitectura de los treinta que pocos conocen. Sirve para correr, jugar básquet o acompañar a los niños mientras otros entrenan.|A neighborhood sports ground with 1930s architecture few people know. Good for running, basketball or letting kids play while others train.|Un terrain de sport de quartier à l’architecture des années 1930, méconnu. Bien pour courir, jouer au basket ou occuper les enfants pendant que d’autres s’entraînent.
+handshake|Carta corta y muy técnica, con cocteles claros y limpios que esconden mucho trabajo. El espacio es pequeño y el tiempo por mesa suele ser limitado: ve a probar, no a desvelarte.|A short, technical list of clean, clear cocktails that hide a lot of work. The room is small and table time is usually limited: come to taste, not to stay all night.|Une carte courte et technique, des cocktails limpides qui cachent beaucoup de travail. Petit espace et temps de table souvent limité : venez goûter, pas passer la nuit.
+mauro|Cocteles clásicos bien hechos y trato cercano, en una calle tranquila de la Roma. Es bueno para abrir la noche antes de cenar por Álvaro Obregón.|Well-made classics and warm service on a quiet Roma street. Good for opening the night before dinner around Álvaro Obregón.|Des classiques bien faits et un accueil chaleureux dans une rue calme de la Roma. Idéal pour ouvrir la soirée avant un dîner vers Álvaro Obregón.
+limantour|Dos pisos, barra a la vista y una carta que mezcla clásicos con ingredientes mexicanos. Si van varios, pidan cocteles distintos y compartan: es la mejor forma de conocerla.|Two floors, an open bar and a list mixing classics with Mexican ingredients. If you’re several, order different drinks and share: it’s the best way to get to know it.|Deux étages, un bar ouvert et une carte mêlant classiques et ingrédients mexicains. À plusieurs, commandez des cocktails différents et partagez : la meilleure façon de la découvrir.
+hanky|Entras por donde no parece haber un bar y del otro lado te reciben luz baja y cocteles de autor. La sorpresa es parte del plan: no le cuentes a quien invites.|You enter where there seems to be no bar, and on the other side wait low light and signature cocktails. The surprise is part of the plan: don’t tell your guest.|On entre là où il ne semble pas y avoir de bar et, de l’autre côté, lumière basse et cocktails d’auteur. La surprise fait partie du plan : ne dites rien à votre invité.
+tlecan|Más que coctelería es un recorrido por el agave: mezcales de varias regiones servidos entre piedra y copal. Di qué sabores te gustan y deja que te guíen.|More than a cocktail bar, it’s a journey through agave: mezcals from several regions served among stone and copal. Say what flavors you like and let them guide you.|Plus qu’un bar à cocktails, un voyage dans l’agave : mezcals de plusieurs régions servis entre pierre et copal. Dites les saveurs que vous aimez et laissez-vous guider.
+baltra|El nombre viene de una isla de las Galápagos y la decoración sigue el juego: mariposas, mapas y vitrinas. Se escucha bien la plática, así que funciona para una primera cita.|Named after a Galápagos island, with decor to match: butterflies, maps and display cases. You can hear each other talk, so it works for a first date.|Son nom vient d’une île des Galápagos et le décor suit : papillons, cartes et vitrines. On s’entend parler, parfait pour un premier rendez-vous.
+brujas|Herbolaria mexicana convertida en cocteles, en la planta baja de uno de los edificios más fotografiados de la Roma. Antes de entrar, mira la fachada desde la plaza: la torre parece un sombrero.|Mexican herbal lore turned into cocktails, on the ground floor of one of Roma’s most photographed buildings. Before going in, look at the facade from the square: the tower looks like a hat.|L’herboristerie mexicaine en cocktails, au rez-de-chaussée d’un des immeubles les plus photographiés de la Roma. Avant d’entrer, regardez la façade depuis la place : la tour ressemble à un chapeau.
+kaito|Sabores japoneses, luces bajas y un ambiente más de barrio que de lista de espera. Buena parada intermedia si la noche sigue por la Juárez o la Zona Rosa.|Japanese flavors, low lights and more of a neighborhood feel than a waiting-list one. A good middle stop if the night continues in Juárez or Zona Rosa.|Saveurs japonaises, lumières basses et ambiance de quartier plutôt que de liste d’attente. Une bonne étape si la nuit continue dans la Juárez ou la Zona Rosa.
+opera|Gabinetes de madera, espejos y techo decorado: se siente como entrar a otra época. Se come y se bebe; pregunta al mesero por el agujero del techo y te cuenta la leyenda.|Wooden booths, mirrors and a decorated ceiling: it feels like another era. Come for food or drinks, and ask the waiter about the hole in the ceiling to hear the legend.|Box en bois, miroirs et plafond décoré : on change d’époque. On y mange et on y boit ; interrogez le serveur sur le trou au plafond, il vous contera la légende.
+gallo|Cantina de trabajadores del Centro, sin pose y con mucha historia. Ve a la hora de la comida, cuando está más viva, y pregunta qué botana toca ese día.|A downtown workers’ cantina, unpretentious and full of history. Go at lunchtime, when it’s liveliest, and ask which snack comes with your drink that day.|Une cantina de travailleurs du Centre, sans pose et pleine d’histoire. Allez-y à l’heure du déjeuner, quand c’est le plus vivant, et demandez l’en-cas du jour.
+tiopepe|De las pocas cantinas que conservan casi intacta la barra original. Es chica y de conversación; combínala con una vuelta por la calle Dolores, a unos pasos.|One of the few cantinas whose original bar survives almost intact. It’s small and made for talking; pair it with a stroll down Dolores street, steps away.|L’une des rares cantinas à garder presque intact son comptoir d’origine. Petite et faite pour discuter ; ajoutez un tour rue Dolores, à deux pas.
+covadonga|Un salón amplio donde conviven partidas de dominó, grupos de oficina y gente que va a cenar. Caben grupos grandes sin reservar casi nunca, y la cocina es de herencia española.|A huge room shared by domino games, office groups and people having dinner. Big groups usually fit without booking, and the kitchen has Spanish roots.|Une vaste salle où cohabitent parties de dominos, collègues et dîneurs. Les grands groupes y trouvent presque toujours place, et la cuisine a des racines espagnoles.
+leonoro|Lugar de sobremesa larga, con botana y ambiente familiar. Es de esas cantinas donde se celebra un cumpleaños sin planearlo mucho.|A place for long lunches, with snacks and a family feel. The kind of cantina where birthdays happen without much planning.|Un lieu pour s’attarder à table, avec en-cas et ambiance familiale. Le genre de cantina où l’on fête un anniversaire sans trop prévoir.
+sella|Se va por el chamorro, que se comparte en taco con cebolla y salsa. Llénate de paciencia si es viernes a mediodía: es cuando todo mundo tiene la misma idea.|People come for the chamorro, pork shank shared in tacos with onion and salsa. Be patient on a Friday at noon: everyone has the same idea.|On vient pour le chamorro, jarret de porc partagé en tacos avec oignon et salsa. Soyez patient le vendredi midi : tout le monde a la même idée.
+falling|Fábrica y bar en el mismo sitio: ves los tanques mientras eliges tu cerveza. Pide una degustación si no conoces los estilos y saca un juego de la repisa.|Brewery and bar in one: you see the tanks while choosing your beer. Order a tasting flight if you don’t know the styles, and grab a game from the shelf.|Brasserie et bar au même endroit : on voit les cuves en choisissant sa bière. Prenez une dégustation si vous ne connaissez pas les styles, et un jeu sur l’étagère.
+clandestina|Una carta que explica cada mezcal por agave, región y maestro. Empieza por uno suave, con naranja y sal de gusano, y toma agua entre copa y copa.|A list that explains each mezcal by agave, region and maker. Start with a soft one, with orange and worm salt, and drink water between glasses.|Une carte qui explique chaque mezcal par agave, région et maître. Commencez par un doux, avec orange et sel de ver, et buvez de l’eau entre les verres.
+duelistas|Los curados cambian según la fruta del día: avena, guayaba, apio o piñón. Hay rocola, mucha gente joven y mesas compartidas; es la mejor puerta de entrada al pulque.|The flavored pulques change with the day’s fruit: oat, guava, celery or pine nut. There’s a jukebox, a young crowd and shared tables; it’s the best introduction to pulque.|Les pulques aromatisés changent selon le fruit du jour : avoine, goyave, céleri ou pignon. Juke-box, clientèle jeune et tables partagées ; la meilleure entrée dans le monde du pulque.
+apaches|Llega gente de todas las edades y tarde o temprano alguien se para a bailar. Pide un curado chico para probar y déjate llevar por la música.|People of all ages come, and sooner or later someone gets up to dance. Order a small flavored pulque to try and let the music carry you.|On y croise tous les âges et, tôt ou tard, quelqu’un se lève pour danser. Commandez un petit pulque aromatisé et laissez-vous porter par la musique.
+terrazacat|Está en la azotea de un hostal, así que el ambiente es relajado y con viajeros de todos lados. La vista es lo que se paga: llega antes del atardecer para alcanzar orilla.|It’s on a hostel rooftop, so the mood is relaxed and full of travelers. You’re here for the view: arrive before sunset to get a spot by the edge.|Sur le toit d’une auberge, l’ambiance est détendue et pleine de voyageurs. On vient pour la vue : arrivez avant le coucher du soleil pour une place au bord.
+supra|Un piso alto en medio de la Roma, con la ciudad en todas direcciones. Es más de celebrar que de platicar; reserva si es viernes o sábado y lleva algo para el aire.|A high floor in the middle of Roma, with the city in every direction. More for celebrating than for quiet talk; book on Fridays and Saturdays and bring a layer for the breeze.|Un étage élevé au milieu de la Roma, la ville dans toutes les directions. Plus pour fêter que pour causer ; réservez le vendredi et le samedi et prenez une veste.
+balcon|Mesa con vista directa a la Catedral y Palacio Nacional. Si coincides con el arriado de la bandera, hacia las seis de la tarde, lo ves completo desde arriba.|A table with a direct view of the Cathedral and the National Palace. If you catch the lowering of the flag, around six in the evening, you’ll see it all from above.|Une table avec vue directe sur la Cathédrale et le Palais national. Si vous tombez sur la descente du drapeau, vers dix-huit heures, vous verrez tout d’en haut.
+salonla|«Quien no conoce Los Ángeles no conoce México», dice su lema. Pista enorme, orquesta en vivo y pachucos de traje completo: si no bailas, se va a mirar.|“Whoever doesn’t know Los Ángeles doesn’t know Mexico,” goes its motto. A huge floor, live orchestra and pachucos in full suits: if you don’t dance, come to watch.|« Qui ne connaît pas Los Ángeles ne connaît pas le Mexique », dit sa devise. Piste immense, orchestre live et pachucos en costume : si vous ne dansez pas, venez regarder.
+zinco|Bajas unas escaleras en pleno Centro y aparece un club de jazz de película, con telón rojo y mesas pequeñas. Reserva si vas en fin de semana y cena antes o ahí mismo.|You go down some stairs downtown and find a movie-style jazz club, with a red curtain and small tables. Book on weekends and eat before or right there.|On descend un escalier en plein Centre et voilà un club de jazz de cinéma, rideau rouge et petites tables. Réservez le week-end et dînez avant ou sur place.
+califaleon|Un local mínimo, de pie, con una sola cosa bien hecha: carne recién cortada, sal, limón y tortilla. Hay fila, pero avanza; pide, come y deja el lugar al siguiente.|A tiny standing-room spot doing one thing right: freshly cut beef, salt, lime and tortilla. There’s a line but it moves; order, eat and make room for the next person.|Un local minuscule où l’on mange debout une seule chose, bien faite : viande fraîchement coupée, sel, citron vert et tortilla. La file avance ; commandez, mangez et laissez la place.
+cocuyos|Un puesto pegado a la pared con un cazo humeante y salsas picosas. Pide uno de suadero y uno campechano, y cómelos en la banqueta como todos.|A stall against the wall with a steaming pot and hot salsas. Order one suadero and one campechano, and eat them on the sidewalk like everyone else.|Un stand contre le mur, une marmite fumante et des salsas piquantes. Prenez un suadero et un campechano, et mangez-les sur le trottoir comme tout le monde.
+huequito|Su pastor es distinto: más finito, con salsa y sin tanta piña. El local original es un hueco en la pared, de ahí el nombre.|Their al pastor is different: thinner, with salsa and less pineapple. The original spot is a hole in the wall, hence the name.|Leur pastor est différent : plus fin, avec de la salsa et moins d’ananas. Le local d’origine est un trou dans le mur, d’où le nom.
+vilsito|De noche los autos del taller se hacen a un lado y salen los trompos. Pide gringa o tacos de pastor con piña, y ve con paciencia en fin de semana.|At night the workshop’s cars move aside and the spits come out. Order a gringa or al pastor tacos with pineapple, and be patient on weekends.|La nuit, les voitures du garage s’écartent et les broches sortent. Prenez une gringa ou des tacos al pastor à l’ananas, et soyez patient le week-end.
+turix|Una sola especialidad, de Yucatán, en un local sencillo de Polanco. Cuidado con la salsa de habanero: pruébala en la orilla del taco.|One Yucatecan specialty in a plain Polanco storefront. Careful with the habanero salsa: try it on the edge of the taco first.|Une seule spécialité, du Yucatán, dans un local simple de Polanco. Attention à la salsa habanero : goûtez-la d’abord au bord du taco.
+orinoco|Tortilla de harina o maíz, salsas en la mesa y servicio rápido hasta tarde. Las papitas con chicharrón son para compartir.|Flour or corn tortillas, salsas on the table and quick service until late. The potatoes with chicharrón are for sharing.|Tortilla de blé ou de maïs, salsas sur la table et service rapide jusqu’à tard. Les pommes de terre au chicharrón se partagent.
+tizoncito|Dicen haber inventado el taco al pastor como lo conocemos, y el trompo está a la vista de todos. Bueno para grupos: hay mesas, frijoles y carta amplia.|They claim to have invented the al pastor taco as we know it, and the spit is in full view. Good for groups: tables, beans and a broad menu.|Ils disent avoir inventé le taco al pastor tel qu’on le connaît, et la broche est à la vue de tous. Bien pour les groupes : tables, haricots et carte large.
+sanjuan|Aquí surten los restaurantes, pero también te sirven una tapa con vino entre los puestos. Prueba quesos y embutidos, pregunta por lo raro y ve antes de las tres.|Restaurants shop here, but stalls will also serve you a tapa with wine. Taste cheeses and cured meats, ask about the unusual stuff and go before three.|Les restaurants s’y fournissent, mais on vous sert aussi une tapa et du vin entre les étals. Goûtez fromages et charcuteries, demandez les curiosités et venez avant quinze heures.
+medellin|Entre frutas y chiles aparecen arepas, café cubano y productos de media Latinoamérica. Es un mercado para comer, comprar para la casa y platicar con los locatarios.|Among fruit and chiles you’ll find arepas, Cuban coffee and goods from half of Latin America. A market for eating, stocking up and chatting with the vendors.|Entre fruits et piments apparaissent arepas, café cubain et produits de la moitié de l’Amérique latine. Un marché pour manger, faire ses courses et bavarder avec les vendeurs.
+rosetta|El rol de guayaba se acaba, así que es plan de mañana. Hay pocas mesas; muchos lo piden para llevar y se van caminando por el camellón de Álvaro Obregón.|The guava roll sells out, so make it a morning plan. Tables are few; many take it to go and walk along the Álvaro Obregón median.|Le rouleau à la goyave part vite : c’est un plan du matin. Peu de tables ; beaucoup l’emportent et marchent sur le terre-plein d’Álvaro Obregón.
+ideal|Toma charola y pinzas, y elige entre cientos de piezas recién horneadas. Sube a ver los pasteles monumentales: es un museo del betún.|Take a tray and tongs and choose among hundreds of freshly baked pieces. Go upstairs to see the monumental cakes: it’s a museum of frosting.|Prenez un plateau et des pinces et choisissez parmi des centaines de pièces sorties du four. Montez voir les gâteaux monumentaux : un musée du glaçage.
+avellaneda|Cabe poca gente y se platica con quien prepara el café. Pide un método de filtro con grano de Veracruz u Oaxaca y llévatelo a la plaza.|It fits only a few people and you chat with whoever’s brewing. Order a filter coffee with beans from Veracruz or Oaxaca and take it to the square.|Peu de monde y tient et l’on discute avec la personne au comptoir. Demandez un café filtre de Veracruz ou d’Oaxaca et emportez-le sur la place.
+elocho|Te prestan los juegos con tu consumo y hay para todos los niveles, desde memoria hasta estrategia. Va bien cuando llueve y la idea de caminar ya no convence.|Games are lent with your order and there’s every level, from memory to strategy. It works when it rains and walking no longer sounds good.|Les jeux sont prêtés avec votre consommation, de la mémoire à la stratégie. Parfait quand il pleut et que marcher ne dit plus rien.
+duende|Di cuántos son, cuánto tiempo tienen y si quieren cooperar o pelear: te sugieren el juego y te lo explican. Ideal para grupos que no se conocen entre sí.|Say how many you are, how long you have and whether you want to cooperate or compete: they’ll suggest a game and teach it. Ideal for groups who don’t know each other.|Dites combien vous êtes, le temps disponible et si vous voulez coopérer ou vous affronter : on vous propose un jeu et on vous l’explique. Idéal pour des groupes qui ne se connaissent pas.
+raven|Un lugar cómodo para pasar la tarde, con bebidas dulces y mesas amplias. Buen plan para adolescentes, amigos o una cita sin presión.|A cozy place for the afternoon, with sweet drinks and big tables. A good plan for teens, friends or a no-pressure date.|Un endroit confortable pour l’après-midi, boissons sucrées et grandes tables. Un bon plan pour ados, amis ou un rendez-vous sans pression.
+boliche|Se renta la pista por tiempo y los zapatos ahí mismo. Lleven calcetines y armen equipos disparejos: así es más divertido.|You rent the lane by time and the shoes on site. Bring socks and make uneven teams: it’s more fun that way.|On loue la piste à l’heure et les chaussures sur place. Apportez des chaussettes et formez des équipes déséquilibrées : c’est plus drôle.
+luaa|No necesitas experiencia: te enseñan a amasar, modelar y decorar. La pieza pasa por el horno y se entrega después, así que pregunta cuándo recogerla.|No experience needed: they teach you to knead, shape and decorate. The piece goes through the kiln and is handed over later, so ask when to collect it.|Aucune expérience requise : on vous apprend à pétrir, modeler et décorer. La pièce passe au four et se récupère plus tard : demandez quand.
+munal|El edificio ya es un espectáculo: escalera doble, herrería y un salón de recepciones dorado. Afuera está El Caballito, la estatua ecuestre de Manuel Tolsá.|The building itself is a show: a double staircase, ironwork and a gilded reception hall. Outside stands El Caballito, Manuel Tolsá’s equestrian statue.|Le bâtiment est un spectacle : double escalier, ferronnerie et salon de réception doré. Dehors se dresse El Caballito, la statue équestre de Manuel Tolsá.
+estanquillo|Cuatro pisos de humor, recortes, maquetas y fotografías que explican a los chilangos mejor que cualquier libro. Termina en la terraza, con vista al templo de La Profesa.|Four floors of humor, clippings, miniatures and photos that explain the city better than any book. End on the terrace, facing the church of La Profesa.|Quatre étages d’humour, de coupures, de maquettes et de photos qui expliquent la ville mieux qu’un livre. Terminez sur la terrasse, face à l’église de La Profesa.
+franzmayer|Talavera, plata, relojes y muebles de varios siglos junto a exposiciones de diseño actual. El claustro tiene cafetería y es de los patios más tranquilos del Centro.|Talavera, silver, clocks and centuries of furniture alongside shows of current design. The cloister has a café and is one of downtown’s quietest courtyards.|Talavera, argenterie, horloges et meubles de plusieurs siècles, à côté d’expositions de design actuel. Le cloître a un café et c’est l’une des cours les plus calmes du Centre.
+kaluz|Paisajes, retratos y escenas de la vida diaria en México, en un edificio restaurado con mucho cuidado. Sube a la terraza: la vista a la Alameda es un extra.|Landscapes, portraits and scenes of daily life in Mexico, in a carefully restored building. Go up to the terrace: the view of the Alameda is a bonus.|Paysages, portraits et scènes de la vie quotidienne au Mexique, dans un bâtiment restauré avec soin. Montez à la terrasse : la vue sur l’Alameda est un plus.
+artepopular|Alebrijes enormes cuelgan en el patio central y cada piso se dedica a una parte de la vida: lo cotidiano, lo sagrado, lo fantástico. La tienda vende piezas con nombre de quien las hizo.|Huge alebrijes hang in the central court and each floor covers a part of life: the everyday, the sacred, the fantastic. The shop sells pieces credited to their makers.|D’énormes alebrijes pendent dans la cour centrale et chaque étage parle d’un pan de la vie : le quotidien, le sacré, le fantastique. La boutique vend des pièces signées.
+memoria|Es un recorrido intenso, con testimonios e imágenes fuertes; no es para niñas y niños pequeños. Deja tiempo para platicar al salir: frente a la puerta está la Alameda.|It’s an intense visit with testimonies and strong images; not for small children. Leave time to talk afterwards: the Alameda is right outside.|Une visite intense, avec témoignages et images fortes ; pas pour les jeunes enfants. Gardez du temps pour en parler : l’Alameda est juste devant.
+sancarlos|Pintura de los siglos XIV al XX en un palacio atribuido a Manuel Tolsá. Suele estar tranquilo, así que puedes sentarte frente a un cuadro sin que nadie te apure.|Paintings from the 14th to the 20th century in a palace attributed to Manuel Tolsá. It’s usually quiet, so you can sit before a painting without being rushed.|Peintures du XIVe au XXe siècle dans un palais attribué à Manuel Tolsá. Souvent calme : on peut s’asseoir devant un tableau sans être pressé.
+vasconcelos|Los libreros parecen flotar y los pasillos son transparentes. Hay mesas con enchufes, salas infantiles y un jardín botánico afuera; los pisos de arriba son los más silenciosos.|The shelves seem to float and the walkways are see-through. There are tables with outlets, children’s rooms and a botanical garden outside; the upper floors are the quietest.|Les rayonnages semblent flotter et les passerelles sont translucides. Tables avec prises, salles pour enfants et jardin botanique dehors ; les étages du haut sont les plus silencieux.
+mam|Un edificio circular con escalera al centro y salas que se recorren en una hora. El jardín de esculturas es ideal para cerrar la visita, con el Castillo asomando entre los árboles.|A circular building with a central staircase and rooms you can see in an hour. The sculpture garden is the ideal ending, with the Castle peeking through the trees.|Un bâtiment circulaire avec un escalier central et des salles que l’on voit en une heure. Le jardin de sculptures conclut bien la visite, le Château apparaissant entre les arbres.
+modo|Está en una casona art nouveau y cada exposición gira sobre un tema cotidiano: amor, rock, publicidad, juguetes. Es de esos museos donde los papás acaban contando historias.|Set in an Art Nouveau house, with each show built around an everyday theme: love, rock, advertising, toys. The kind of museum where parents end up telling stories.|Dans une demeure Art nouveau, chaque exposition tourne autour d’un thème quotidien : amour, rock, publicité, jouets. Le genre de musée où les parents finissent par raconter des histoires.
+trotsky|Se ven el escritorio, las ventanas tapiadas y el jardín donde está su tumba. Queda a unas calles de la Casa Azul: juntas cuentan una misma historia.|You see the desk, the bricked-up windows and the garden where he is buried. It’s a few blocks from the Casa Azul: together they tell one story.|On y voit le bureau, les fenêtres murées et le jardin où se trouve sa tombe. À quelques rues de la Casa Azul : ensemble, elles racontent une même histoire.
+culturaspop|El patio cambia con las ferias: tamales, chocolate, textiles o juguete tradicional. Las exposiciones se dedican a las culturas vivas del país y se ven en una hora.|The courtyard changes with its fairs: tamales, chocolate, textiles or traditional toys. Exhibitions focus on the country’s living cultures and take about an hour.|La cour change au gré des foires : tamales, chocolat, textiles ou jouets traditionnels. Les expositions parlent des cultures vivantes du pays et se voient en une heure.
+casaestudio|Juan O’Gorman las diseñó a inicios de los treinta, con escaleras al aire y una cerca de cactus. Adentro está el estudio de Rivera, con pinceles y judas de cartón.|Juan O’Gorman designed them in the early thirties, with outdoor stairs and a cactus fence. Inside is Rivera’s studio, with brushes and papier-mâché Judas figures.|Juan O’Gorman les a conçues au début des années trente, avec escaliers extérieurs et clôture de cactus. À l’intérieur, l’atelier de Rivera, ses pinceaux et ses judas en carton.
+carmen|Patios, huertos y una capilla con techos dorados en un convento carmelita. Lo que todos recuerdan son las momias de la cripta: avisa antes si vas con niños.|Courtyards, orchards and a chapel with gilded ceilings in a Carmelite convent. What everyone remembers is the mummies in the crypt: warn kids beforehand.|Cours, vergers et chapelle aux plafonds dorés dans un couvent de carmélites. Ce dont tout le monde se souvient, ce sont les momies de la crypte : prévenez les enfants.
+bazarsabado|Adentro hay joyería, textiles y diseño de autor; afuera, pintores y artesanos llenan la plaza de San Jacinto. Come en el patio o camina a la plaza del Carmen.|Inside there’s jewelry, textiles and designer crafts; outside, painters and artisans fill San Jacinto square. Eat in the courtyard or walk to El Carmen square.|Dedans, bijoux, textiles et créations d’auteur ; dehors, peintres et artisans remplissent la place San Jacinto. Mangez dans la cour ou marchez jusqu’à la place del Carmen.
+muac|Salas enormes, piezas sonoras y exposiciones que hacen preguntas. Está junto a la Sala Nezahualcóyotl y a una caminata del Espacio Escultórico: aparta medio día para el sur.|Huge rooms, sound pieces and shows that ask questions. It’s next to the Nezahualcóyotl concert hall and a walk from the Espacio Escultórico: set aside half a day for the south.|Des salles immenses, des œuvres sonores et des expositions qui questionnent. À côté de la salle Nezahualcóyotl et à pied de l’Espacio Escultórico : prévoyez une demi-journée au sud.
+universum|Salas para meter las manos: cerebro, universo, química, salud. Una piedra lunar que se puede tocar es de lo más pedido. Con niños, calcula tres horas.|Halls made for hands-on play: the brain, the universe, chemistry, health. A moon rock you can touch is among the favorites. With kids, allow three hours.|Des salles faites pour toucher : cerveau, univers, chimie, santé. Une roche lunaire que l’on peut toucher compte parmi les favoris. Avec des enfants, comptez trois heures.
+escultorico|Una obra colectiva de 1979 sobre la lava del volcán Xitle. No hay sombra ni barandales: lleva agua, gorra y zapatos cerrados, y camina despacio sobre la piedra.|A collective work from 1979 on lava from the Xitle volcano. There’s no shade or railings: bring water, a cap and closed shoes, and walk slowly on the rock.|Une œuvre collective de 1979 sur la lave du volcan Xitle. Ni ombre ni rambardes : de l’eau, une casquette et des chaussures fermées, et marchez lentement sur la roche.
+botanico|Senderos señalados entre agaves, plantas medicinales y orquídeas, sobre roca volcánica. Ve por la mañana, con calma, y busca los nombres en náhuatl de las plantas.|Signed trails among agaves, medicinal plants and orchids, over volcanic rock. Go in the morning, take your time and look for the plants’ Nahuatl names.|Des sentiers balisés entre agaves, plantes médicinales et orchidées, sur roche volcanique. Venez le matin, sans hâte, et cherchez les noms des plantes en nahuatl.
+papalote|Todo se toca, se empuja o se escala. Conviene llegar al abrir, llevar calcetines de repuesto y dejar el domo para el final, cuando ya están cansados.|Everything is touched, pushed or climbed. Arrive at opening, bring spare socks and save the dome for the end, when everyone’s tired.|Tout se touche, se pousse ou s’escalade. Arrivez à l’ouverture, prenez des chaussettes de rechange et gardez le dôme pour la fin, quand ils sont fatigués.
+zoologico|Un recorrido largo por zonas de desierto, sabana y bosque. Lleva agua, usa zapatos cómodos y combínalo con el lago, que queda al lado.|A long walk through desert, savanna and forest areas. Bring water, wear comfortable shoes and add the lake, which is right next to it.|Un long parcours entre désert, savane et forêt. De l’eau, de bonnes chaussures, et ajoutez le lac, juste à côté.
+acuario|Se baja por túneles hasta un barco hundido y una sala de medusas con luz azul. Compra en línea para evitar fila y revisa los horarios de alimentación.|You go down through tunnels to a sunken ship and a blue-lit jellyfish room. Buy online to skip the line and check feeding times.|On descend par des tunnels jusqu’à une épave et une salle de méduses à la lumière bleue. Achetez en ligne pour éviter la file et regardez les heures de repas.
+basilica|El conjunto reúne la basílica moderna, la antigua inclinada, varias capillas y el cerro. Una banda móvil pasa frente a la tilma. Viste con respeto y cuida tus cosas.|The complex brings together the modern basilica, the leaning old one, several chapels and the hill. A moving walkway passes in front of the tilma. Dress respectfully and mind your belongings.|L’ensemble réunit la basilique moderne, l’ancienne qui penche, plusieurs chapelles et la colline. Un tapis roulant passe devant la tilma. Tenue respectueuse et attention à vos affaires.
+kiosco|Viajó a exposiciones internacionales en el siglo XIX antes de llegar a esta plaza. Enfrente está el Museo de Geología y alrededor hay pan, mariscos y cafés de barrio.|It traveled to international expositions in the 19th century before reaching this square. The Geology Museum is across the street, with bread, seafood and local cafés around.|Il a voyagé dans des expositions internationales au XIXe siècle avant d’arriver sur cette place. En face, le musée de Géologie et, autour, pain, fruits de mer et cafés de quartier.
+lagunilla|Se camina entre lámparas, cámaras, muebles y discos. Llega temprano si buscas algo en especial y regatea con buen humor; lleva efectivo y lo mínimo encima.|You stroll among lamps, cameras, furniture and records. Come early if you’re after something specific and haggle with good humor; bring cash and carry only the essentials.|On flâne entre lampes, appareils photo, meubles et disques. Venez tôt si vous cherchez quelque chose de précis et marchandez avec le sourire ; du liquide et le strict nécessaire.
+reformabici|Cada domingo por la mañana la avenida se vuelve de la gente. Puedes llevar tu bici, rentar una o ir a pie; el tramo del Ángel al Castillo es el más bonito.|Every Sunday morning the avenue belongs to people. Bring your bike, rent one or walk; the stretch from the Angel to the Castle is the prettiest.|Chaque dimanche matin, l’avenue appartient aux gens. Apportez votre vélo, louez-en un ou marchez ; le tronçon de l’Ange au Château est le plus beau.
+muralismo|Son más de doscientos tableros que Rivera pintó en los años veinte: mercados, fiestas, maestros, minas. Hay obra de otros muralistas y salas que explican cómo se pinta al fresco. Lleva identificación por si te la piden.|More than two hundred panels Rivera painted in the twenties: markets, festivals, teachers, mines. There’s work by other muralists and rooms explaining fresco technique. Bring ID in case they ask.|Plus de deux cents panneaux peints par Rivera dans les années vingt : marchés, fêtes, maîtres d’école, mines. D’autres muralistes et des salles expliquant la fresque. Prenez une pièce d’identité au cas où.
+iturbide|Aquí vivió Agustín de Iturbide, el primer emperador de México. Hoy las salas muestran arte popular y pintura de la colección Banamex, casi siempre con buenas fichas y sin fila.|Agustín de Iturbide, Mexico’s first emperor, lived here. Today its rooms show folk art and painting from the Banamex collection, usually well labeled and without a line.|Agustín de Iturbide, premier empereur du Mexique, y vécut. Les salles montrent aujourd’hui art populaire et peinture de la collection Banamex, bien expliqués et souvent sans file.
+banxico|Entiendes de dónde sale el valor de un billete y puedes jugar a tomar decisiones de economía. Funciona sorprendentemente bien con adolescentes.|You learn where a banknote’s value comes from and get to play at making economic decisions. It works surprisingly well with teenagers.|On comprend d’où vient la valeur d’un billet et l’on joue à prendre des décisions économiques. Étonnamment réussi avec des ados.
+postal|La herrería se trajo de Florencia y el elevador parece una jaula de oro. Entra por Tacuba, sube la escalera doble y busca las ventanillas originales. Está frente a Bellas Artes.|The ironwork came from Florence and the elevator looks like a golden cage. Enter on Tacuba, climb the double staircase and find the original counters. It’s across from Bellas Artes.|La ferronnerie vient de Florence et l’ascenseur ressemble à une cage dorée. Entrez par Tacuba, montez l’escalier double et cherchez les guichets d’origine. Face à Bellas Artes.
+culturasmundo|Sirve para viajar sin salir del Centro: cada sala abre una región del planeta. El patio con naranjos es un buen descanso a espaldas de Palacio Nacional.|A way to travel without leaving downtown: each room opens a region of the planet. The courtyard with orange trees is a good rest behind the National Palace.|Une façon de voyager sans quitter le Centre : chaque salle ouvre une région du monde. La cour aux orangers est une bonne pause derrière le Palais national.
+ccemx|En el sótano se ven restos del Calmécac, la escuela de los nobles mexicas; arriba, arte contemporáneo, y por la noche, conciertos. Un mismo edificio cuenta quinientos años.|The basement shows remains of the Calmécac, the school for Mexica nobles; upstairs, contemporary art, and at night, concerts. One building tells five hundred years.|Au sous-sol, les vestiges du Calmécac, l’école des nobles mexicas ; en haut, de l’art contemporain et, le soir, des concerts. Un seul bâtiment raconte cinq cents ans.
+archivofoto|La fachada conserva argamasas del siglo XVI con flores geométricas. Las muestras cambian seguido y suelen hablar de barrios, oficios y fiestas de la ciudad.|The facade keeps 16th-century plasterwork with geometric flowers. Shows change often and tend to focus on the city’s neighborhoods, trades and festivals.|La façade conserve des stucs du XVIe siècle aux fleurs géométriques. Les expositions changent souvent et parlent des quartiers, métiers et fêtes de la ville.
+shcp|Parte de la colección llegó de una idea muy mexicana: artistas que pagan impuestos con obra. Dos patios, pocas multitudes y buena luz para fotos.|Part of the collection comes from a very Mexican idea: artists paying taxes with artworks. Two courtyards, few crowds and good light for photos.|Une partie de la collection vient d’une idée très mexicaine : des artistes qui paient leurs impôts en œuvres. Deux cours, peu de monde et une belle lumière.
+telegrafo|Una visita breve, de media hora, que explica cómo el país se conectó antes del teléfono. Júntalo con el Palacio Postal: están a dos minutos.|A short half-hour visit explaining how the country connected before the telephone. Pair it with the Postal Palace, two minutes away.|Une courte visite d’une demi-heure sur la façon dont le pays s’est connecté avant le téléphone. À combiner avec le Palais postal, à deux minutes.
+catedral|Fíjate en el péndulo de la nave central, que marca cuánto se ha movido el edificio al hundirse. El Altar de los Reyes, al fondo, es una cascada de oro barroco.|Look for the pendulum in the central nave, tracking how far the building has shifted as it sinks. The Altar of the Kings at the back is a cascade of Baroque gold.|Cherchez le pendule de la nef centrale, qui suit les mouvements de l’édifice qui s’enfonce. Au fond, l’autel des Rois est une cascade d’or baroque.
+eco|Muros que no son paralelos, un pasillo que se angosta y una torre amarilla en el patio. Se ve en media hora y te deja pensando más que un museo grande.|Walls that aren’t parallel, a corridor that narrows and a yellow tower in the courtyard. It takes half an hour and stays with you longer than a big museum.|Des murs qui ne sont pas parallèles, un couloir qui se resserre et une tour jaune dans la cour. Une demi-heure, et cela marque plus qu’un grand musée.
+ccd|Un espacio subterráneo de la Secretaría de Cultura para ver, jugar y aprender. Queda entre Chapultepec y la Condesa, así que se acomoda en casi cualquier plan.|An underground Culture Ministry space for watching, playing and learning. It sits between Chapultepec and Condesa, so it fits into almost any plan.|Un espace souterrain du ministère de la Culture pour voir, jouer et apprendre. Entre Chapultepec et la Condesa, il s’intègre à presque toutes les sorties.
+acuarela|Lo fundó el pintor Alfredo Guati Rojo para demostrar que la acuarela es arte mayor. Las salas son pequeñas y el jardín, lleno de sombra, es la mejor parte.|Painter Alfredo Guati Rojo founded it to prove that watercolor is major art. The rooms are small and the shady garden is the best part.|Le peintre Alfredo Guati Rojo l’a fondé pour prouver que l’aquarelle est un art majeur. De petites salles et un jardin ombragé, le meilleur moment de la visite.
+fonoteca|Aquí se guardan voces, músicas y paisajes sonoros del país, y puedes pedir que te pongan algunos. Octavio Paz vivió sus últimos meses en esta casa.|It preserves voices, music and soundscapes from across the country, and you can ask to hear some. Octavio Paz spent his last months in this house.|On y conserve voix, musiques et paysages sonores du pays, et l’on peut demander à en écouter. Octavio Paz a passé ses derniers mois dans cette maison.
+cenart|Edificios de varios arquitectos mexicanos repartidos entre prados donde la gente ensaya, patina y hace picnic. Dentro están también las salas de la Cineteca de las Artes.|Buildings by several Mexican architects spread over lawns where people rehearse, skate and picnic. The Cineteca de las Artes is also inside.|Des bâtiments de plusieurs architectes mexicains, entre des pelouses où l’on répète, patine et pique-nique. La Cineteca de las Artes s’y trouve aussi.
+biodiversidad|Un edificio moderno, con esqueletos, colecciones científicas y pantallas para entender por qué México es uno de los países con más especies. Lleva tiempo para leer.|A modern building with skeletons, scientific collections and screens explaining why Mexico is among the most species-rich countries. Leave time to read.|Un bâtiment moderne avec squelettes, collections scientifiques et écrans pour comprendre pourquoi le Mexique compte parmi les pays les plus riches en espèces. Prenez le temps de lire.
+lospinos|Se entra a las casas donde vivieron los presidentes, hoy vacías de muebles y llenas de exposiciones. Los jardines dan para quedarse toda la mañana.|You walk into the houses where presidents lived, now emptied of furniture and filled with exhibitions. The gardens are worth a whole morning.|On entre dans les maisons où vécurent les présidents, vidées de leurs meubles et remplies d’expositions. Les jardins méritent toute une matinée.
+casadellago|Fue el primer centro cultural de la UNAM fuera de la universidad. Los jardines junto al agua valen la visita aunque no haya función.|It was UNAM’s first cultural center outside the university. The waterside gardens are worth it even when nothing’s on.|Ce fut le premier centre culturel de l’UNAM hors de l’université. Les jardins au bord de l’eau valent la visite même sans spectacle.
+anfibium|Explica por qué el ajolote puede regenerar partes de su cuerpo y qué se hace para que no desaparezca. Es corto y muy bueno con niños.|It explains why axolotls can regrow parts of their body and what’s being done so they don’t disappear. It’s short and great with kids.|On y apprend pourquoi l’axolotl peut régénérer des parties de son corps et ce que l’on fait pour qu’il ne disparaisse pas. Court et parfait avec des enfants.
+rejas|Cada temporada cambian el tema: naturaleza, deporte, ciudades del mundo, historia. Es la galería más fácil de la ciudad: no cierra, no cobra y no pide silencio.|Themes change each season: nature, sport, world cities, history. It’s the city’s easiest gallery: it never closes, never charges and never asks for silence.|Le thème change chaque saison : nature, sport, villes du monde, histoire. La galerie la plus simple de la ville : jamais fermée, jamais payante, jamais silencieuse.
+castellanos|El vitral del techo es obra del artista Jan Hendrix. Hay sillones, sección infantil y cafetería; es un buen refugio si empieza a llover en la Condesa.|The glass ceiling is by artist Jan Hendrix. There are armchairs, a children’s section and a café; a good refuge if it starts raining in Condesa.|Le plafond de verre est l’œuvre de l’artiste Jan Hendrix. Fauteuils, rayon enfants et café ; un bon refuge si la pluie tombe sur la Condesa.
+tlatelolco|La llaman Plaza de las Tres Culturas porque ahí se ven la mexica, la colonial y la moderna. Hubo aquí uno de los mercados más grandes del mundo prehispánico.|It’s called the Square of the Three Cultures because you can see the Mexica, colonial and modern ones at once. One of the largest markets of the pre-Hispanic world stood here.|On l’appelle la place des Trois Cultures : mexica, coloniale et moderne s’y voient d’un coup d’œil. L’un des plus grands marchés du monde préhispanique s’y tenait.
+forocineteca|Una pantalla grande frente al pasto y gente de todas las edades con cobijas. Pasan clásicos mexicanos, animación y cine de autor. Llega media hora antes para escoger lugar y lleva algo caliente de tomar.|A big screen facing the lawn and people of all ages with blankets. They show Mexican classics, animation and art-house films. Arrive half an hour early to pick a spot and bring something warm to drink.|Un grand écran face à la pelouse et des gens de tous âges avec des couvertures. Classiques mexicains, animation et cinéma d’auteur. Arrivez une demi-heure avant pour choisir votre place, avec une boisson chaude.
+cinetecachap|Forma parte del proyecto cultural del Bosque de Chapultepec y queda en su extremo poniente. Revisa cómo llegar antes de salir, porque no está junto al lago ni al Castillo.|Part of the Chapultepec cultural project, at the park’s far western end. Check directions before leaving: it isn’t near the lake or the Castle.|Elle fait partie du projet culturel de Chapultepec, à l’extrémité ouest du bois. Vérifiez l’itinéraire : elle n’est ni près du lac ni du Château.
+cinetecaartes|Más tranquila que la de Xoco y con la misma clase de programación. Aprovecha que en el mismo campus hay exposiciones, conciertos y pasto.|Quieter than the Xoco venue with the same kind of program. Make use of the exhibitions, concerts and lawns on the same campus.|Plus calme que le site de Xoco, avec le même type de programmation. Profitez des expositions, concerts et pelouses du même campus.
+danzon|Hay quienes llegan de traje, sombrero y zapato de dos colores. Se baila con pausas: cuando la música descansa, las parejas se abanican y esperan. Mirar también es parte del plan.|Some arrive in a suit, hat and two-tone shoes. Danzón has pauses: when the music rests, couples fan themselves and wait. Watching is part of the plan too.|Certains viennent en costume, chapeau et chaussures bicolores. Le danzón a des pauses : quand la musique se repose, les couples s’éventent et attendent. Regarder fait aussi partie du plan.
+esquinabaile|Cumbia, salsa y guaracha con bocinas grandes y pista improvisada. Empieza con calma a media tarde y se llena al anochecer; es gratis y nadie pide pareja.|Cumbia, salsa and guaracha with big speakers and an improvised floor. It starts calmly mid-afternoon and fills up at dusk; it’s free and no one needs a partner.|Cumbia, salsa et guaracha, grosses enceintes et piste improvisée. Cela démarre doucement l’après-midi et se remplit à la tombée du jour ; gratuit, et sans partenaire obligatoire.
+jardinchap|Entre el Museo de Arte Moderno y el Tamayo, pero mucha gente pasa de largo. El invernadero de orquídeas es una estructura antigua de hierro y cristal.|It lies between the Modern Art Museum and the Tamayo, yet many people walk past. The orchid house is an old iron-and-glass structure.|Entre le musée d’Art moderne et le Tamayo, mais beaucoup passent sans le voir. La serre aux orchidées est une ancienne structure de fer et de verre.
+audiorama|Hay bancas de colores, libros para tomar prestados y una bocina con música distinta cada día. Diez minutos ahí y se te olvida que estás en la ciudad.|There are colored benches, books to borrow and speakers playing different music each day. Ten minutes here and you forget you’re in the city.|Des bancs colorés, des livres à emprunter et une musique différente chaque jour. Dix minutes ici et l’on oublie la ville.
+segunda|Menos conocida que la primera sección, con fuentes monumentales y el Cárcamo de Dolores, donde Rivera pintó un mural para estar bajo el agua.|Less known than the first section, with monumental fountains and the Cárcamo de Dolores, where Rivera painted a mural meant to be underwater.|Moins connue que la première section, avec des fontaines monumentales et le Cárcamo de Dolores, où Rivera peignit une fresque destinée à être sous l’eau.
+bosquetlalpan|Hay un circuito plano para empezar y veredas de subida para quien quiere más. Se ven ardillas, aves y vestigios arqueológicos entre la vegetación.|There’s a flat loop to start and uphill paths for those who want more. You’ll see squirrels, birds and archaeological remains among the vegetation.|Un circuit plat pour commencer et des sentiers en montée pour aller plus loin. On croise écureuils, oiseaux et vestiges archéologiques dans la végétation.
+islas|Ciudad Universitaria es Patrimonio de la Humanidad. Los murales de la biblioteca, de Juan O’Gorman, están hechos con piedras de colores naturales de todo el país.|The campus is a World Heritage Site. The library’s murals, by Juan O’Gorman, are made with naturally colored stones from around the country.|Le campus est inscrit au patrimoine mondial. Les fresques de la bibliothèque, de Juan O’Gorman, sont faites de pierres aux couleurs naturelles venues de tout le pays.
+ohira|Es pequeño y se recorre en veinte minutos. Va bien antes o después del Cenart o de la Cineteca, para bajar el ritmo.|It’s small and takes twenty minutes. It works before or after the Cenart or the Cineteca, to slow down.|Petit, il se parcourt en vingt minutes. Parfait avant ou après le Cenart ou la Cineteca, pour ralentir.
+aragon|Es de los parques más grandes de la ciudad y el menos presumido. Hay trotapista, juegos, zona de asadores señalada y mucho espacio para grupos.|It’s one of the city’s biggest parks and the least showy. There’s a jogging track, playgrounds, a marked barbecue area and lots of room for groups.|L’un des plus grands parcs de la ville et le moins prétentieux. Piste de jogging, jeux, zone de barbecue signalée et beaucoup d’espace pour les groupes.
+tezozomoc|Al caminarlo repasas la geografía de la cuenca antes de que existiera la ciudad: islas, calzadas y cerros a escala. También hay pista para bici y patines.|Walking it, you trace the basin’s geography before the city existed: islands, causeways and hills to scale. There’s also a track for bikes and skates.|En le parcourant, on retrouve la géographie du bassin avant la ville : îles, chaussées et collines à l’échelle. Il y a aussi une piste pour vélos et patins.
+plazario|Rodeada de edificios de principios del siglo XX, es una de las plazas más fotogénicas de la Roma. Siéntate un rato junto a la fuente antes de seguir hacia Álvaro Obregón.|Ringed by early 20th-century buildings, it’s one of Roma’s most photogenic squares. Sit by the fountain for a while before heading to Álvaro Obregón.|Bordée d’immeubles du début du XXe siècle, c’est l’une des places les plus photogéniques de la Roma. Asseyez-vous près de la fontaine avant de continuer vers Álvaro Obregón.
+amsterdam|El camellón tiene sombra todo el día, bancas de azulejo y cafés en casi cada esquina. Toca tres glorietas: Popocatépetl, Citlaltépetl e Iztaccíhuatl.|The median is shaded all day, with tiled benches and cafés on nearly every corner. It touches three roundabouts: Popocatépetl, Citlaltépetl and Iztaccíhuatl.|Le terre-plein est à l’ombre toute la journée, avec bancs carrelés et cafés à presque chaque coin. Il passe par trois ronds-points : Popocatépetl, Citlaltépetl et Iztaccíhuatl.
+franciscososa|Una de las calles más antiguas del sur. En el camino están la Fonoteca, la Casa de Cultura Reyes Heroles con su jardín y la capilla de San Antonio, junto al puente.|One of the south’s oldest streets. Along the way are the Fonoteca, the Reyes Heroles cultural house with its garden, and the chapel of San Antonio by the bridge.|L’une des plus anciennes rues du sud. En chemin : la Fonoteca, la maison de la culture Reyes Heroles et son jardin, et la chapelle San Antonio près du pont.
+santodomingo|La rodean el templo de Santo Domingo y el antiguo Palacio de la Inquisición. De día es muy viva; de noche es mejor volver hacia Madero.|It’s framed by the church of Santo Domingo and the old Palace of the Inquisition. By day it’s lively; after dark, head back toward Madero.|Encadrée par l’église Santo Domingo et l’ancien palais de l’Inquisition. Très vivante le jour ; le soir, mieux vaut revenir vers Madero.
+jamaica|La mejor hora es la mañana, cuando descargan y todo huele a flor recién cortada. Si vas a comprar, lleva una bolsa grande y pregunta por docena.|Morning is best, when trucks unload and everything smells of fresh-cut flowers. If you’re buying, bring a big bag and ask by the dozen.|Le matin est idéal, quand on décharge et que tout sent la fleur coupée. Pour acheter, prenez un grand sac et demandez à la douzaine.
+sullivan|Una tradición de décadas entre el Monumento a la Madre y Reforma. Hay óleo, acuarela, grabado y escultura, de estilos y precios muy distintos.|A decades-old tradition between the Monument to Mothers and Reforma. You’ll find oils, watercolors, prints and sculpture in very different styles and prices.|Une tradition de plusieurs décennies entre le monument à la Mère et Reforma. Huiles, aquarelles, gravures et sculptures, de styles et prix très variés.
+`;
+const MAP = new Map(ROWS.trim().split('\n').map((l) => { const [id, es, en, fr] = l.split('|'); return [id, [es, en, fr]]; }));
+const detailOf = (id) => MAP.get(id)?.[0] ?? null;
+exports.detailOf = detailOf;
+exports.DETAIL_ROWS = [...MAP.values()];
+exports.DETAIL_IDS = [...MAP.keys()];
 
 },
 "apps/mobile/src/core/dictionaryMore.js":(module,exports,require)=>{"use strict";
@@ -19879,6 +20416,109 @@ Favoritos: {0}|Favourites: {0}|Favoris : {0}
 {0}, {1}. Abrir|{0}, {1}. Open|{0}, {1}. Ouvrir
 {0}, {1}. Ver detalles|{0}, {1}. See details|{0}, {1}. Voir les détails
 Planes|Plans|Sorties
+Abrir menú|Open menu|Ouvrir le menu
+Menú|Menu|Menu
+Mis planes: {0}|My plans: {0}|Mes sorties : {0}
+Planes guardados|Saved plans|Sorties enregistrées
+Lugares favoritos|Favourite places|Lieux favoris
+Planes guardados: {0}|Saved plans: {0}|Sorties enregistrées : {0}
+Lugares favoritos: {0}|Favourite places: {0}|Lieux favoris : {0}
+Encontrar qué hacer|Find something to do|Trouver quoi faire
+Actividades gratis|Free activities|Activités gratuites
+{0} ideas con paso a paso|{0} step-by-step ideas|{0} idées pas à pas
+{0} ideas|{0} ideas|{0} idées
+Catálogo de planes|Plan catalogue|Catalogue de sorties
+{0} combinaciones posibles|{0} possible combinations|{0} combinaisons possibles
+{0} posibles|{0} possible|{0} possibles
+{0} listas|{0} ready|{0} prêtes
+{0} recorridos listos|{0} ready-made routes|{0} parcours prêts
+Conciertos, teatro, cine y ferias|Concerts, theatre, film and fairs|Concerts, théâtre, cinéma et foires
+Conciertos, cine y ferias|Concerts, film and fairs|Concerts, cinéma, foires
+Explorar lugares|Explore places|Explorer les lieux
+{0} lugares con horario y mapa|{0} places with hours and map|{0} lieux avec horaires et carte
+Armar un plan|Build a plan|Composer une sortie
+Escríbelo con tus palabras|Write it in your own words|Écrivez-le avec vos mots
+Elegir día, zona y presupuesto|Choose day, area and budget|Choisir jour, quartier et budget
+Te damos varias opciones|We give you several options|Plusieurs options proposées
+Armar parada por parada|Build it stop by stop|Composer étape par étape
+Tú decides cada lugar|You choose every place|Vous choisissez chaque lieu
+Un sobre con un plan dentro|An envelope with a plan inside|Une enveloppe avec une sortie dedans
+Lo tuyo|Yours|À vous
+Perfil y ajustes|Profile and settings|Profil et réglages
+Idioma, colores, gustos y retrato|Language, colours, tastes and portrait|Langue, couleurs, goûts et portrait
+Ruleta, votación, cuenta y lista|Wheel, vote, bill and checklist|Roue, vote, addition et liste
+Volver a la portada|Back to the front page|Retour à l’accueil
+Guardado en Mis planes|Saved to My plans|Enregistré dans Mes sorties
+Lo quitamos de Mis planes|Removed from My plans|Retiré de Mes sorties
+Ver mis planes|See my plans|Voir mes sorties
+Guardado en Favoritos|Saved to Favourites|Ajouté aux favoris
+Ver|See|Voir
+Todos|All|Toutes
+Todos: {0}|All: {0}|Toutes : {0}
+Se guardan en este teléfono y navegador. Si borras los datos del navegador, se pierden.|They’re saved on this phone and browser. If you clear your browser data, they’re lost.|Elles sont enregistrées sur ce téléphone et ce navigateur. Si vous effacez les données du navigateur, elles seront perdues.
+Ya pasó: {0}|Past: {0}|Passée : {0}
+Buscar más planes|Find more plans|Trouver d’autres sorties
+Ver planes para guardar|See plans to save|Voir des sorties à enregistrer
+Tus planes guardados|Your saved plans|Vos sorties enregistrées
+Hazlo sin gastar|Do it for free|Sans rien dépenser
+Lo que dicen de este lugar|What people say about it|Ce qu’on en dit
+Leer reseñas en Google Maps|Read reviews on Google Maps|Lire les avis sur Google Maps
+Calificación, comentarios y fotos de quienes ya fueron|Ratings, comments and photos from visitors|Notes, commentaires et photos des visiteurs
+Prensa|Press|Presse
+Leer la nota|Read the article|Lire l’article
+Qué plan? dice|Qué plan? says|L’avis de Qué plan?
+Consejo de nuestro equipo|Tip from our team|Conseil de notre équipe
+Qué puedes hacer aquí|What you can do here|Que faire ici
+A unos pasos|A few steps away|À deux pas
+Armar plan|Build plan|Composer
+{0} min a pie|{0} min walk|{0} min à pied
+Planes sin gastar|Plans that cost nothing|Sorties sans dépenser
+Cada idea trae el paso a paso, qué llevar y el lugar donde sale bien.|Each idea comes with steps, what to bring and a place where it works.|Chaque idée vient avec les étapes, quoi apporter et le lieu où elle réussit.
+Todavía no tenemos esa idea en esa zona. Prueba con toda la ciudad.|We don’t have that idea in that area yet. Try the whole city.|Nous n’avons pas encore cette idée dans ce quartier. Essayez toute la ville.
+Ver más ideas|See more ideas|Voir plus d’idées
+Esa idea ya no está.|That idea is gone.|Cette idée n’est plus là.
+Paso a paso|Step by step|Étape par étape
+Qué llevar|What to bring|Quoi apporter
+El lugar|The place|Le lieu
+Ver horario, mapa y opiniones|See hours, map and opinions|Voir horaires, carte et avis
+También puedes ir a|You can also go to|Vous pouvez aussi aller à
+Armar plan gratis aquí|Build a free plan here|Composer une sortie gratuite ici
+{0} planes posibles|{0} possible plans|{0} sorties possibles
+Para un solo sábado, con lugares reales que quedan cerca y abren a esa hora. {0} tienen entradas gratis.|For a single Saturday, with real places that are close together and open at that time. {0} have free admission.|Pour un seul samedi, avec des lieux réels, proches et ouverts à cette heure. {0} ont des entrées gratuites.
+Cualquier precio|Any price|Tous les prix
+Hasta $200|Up to $200|Jusqu’à 200 $
+$200 a $500|$200 to $500|200 à 500 $
+Más de $500|Over $500|Plus de 500 $
+Todo el día|Any time|Toute la journée
+Por la mañana|In the morning|Le matin
+Tarde|Afternoon|Après-midi
+Noche|Night|Soirée
+Con niñas y niños|With kids|Avec des enfants
+Con mascota|With a pet|Avec un animal
+En pareja|As a couple|En couple
+Con amigos|With friends|Entre amis
+Por mi cuenta|On my own|En solo
+Quita uno o cambia de día: hay lugares que cierran ciertos días.|Remove one or change the day: some places close on certain days.|Retirez-en un ou changez de jour : certains lieux ferment certains jours.
+Ver más planes|See more plans|Voir plus de sorties
+Ya viste casi todo lo que cumple esos filtros.|You’ve seen almost everything that matches those filters.|Vous avez presque tout vu avec ces filtres.
+por persona|per person|par personne
+entradas gratis|free admission|entrées gratuites
+traslado|transport|trajet
+Cine|Film|Cinéma
+Ferias|Fairs|Foires
+Exposiciones|Exhibitions|Expositions
+Abierto varios días|Open for several days|Ouvert plusieurs jours
+Animación de México y Colombia, gratis y al aire libre. Lleva cobija y revisa la cartelera antes de salir.|Animation from Mexico and Colombia, free and outdoors. Bring a blanket and check the listings before leaving.|Animation du Mexique et de Colombie, gratuite et en plein air. Prenez une couverture et vérifiez le programme avant de partir.
+Tin Tan en su mejor comedia, de 1949, gratis y al aire libre. Lleva cobija y llega antes para apartar pasto.|Tin Tan in his best comedy, from 1949, free and outdoors. Bring a blanket and arrive early to claim some grass.|Tin Tan dans sa meilleure comédie, de 1949, gratuite et en plein air. Prenez une couverture et arrivez tôt pour votre coin d’herbe.
+Artesanía de muchos estados en una carpa frente a Palacio Nacional, de 11:00 a 21:00. Las horas son sugeridas.|Crafts from many states in a tent facing the National Palace, 11 am to 9 pm. Times are suggestions.|Artisanat de nombreux États sous un chapiteau face au Palais national, de 11 h à 21 h. Les heures sont suggérées.
+Muñecas otomíes, ropa y juguetes hechos a mano, de 9:00 a 20:00. Las horas son sugeridas.|Otomí dolls, clothes and handmade toys, 9 am to 8 pm. Times are suggestions.|Poupées otomies, vêtements et jouets faits main, de 9 h à 20 h. Les heures sont suggérées.
+Más de 100 propuestas de tamal y 30 de atole, de 10:00 a 19:00. Entrar es gratis; lo que comas se paga aparte.|Over 100 kinds of tamal and 30 of atole, 10 am to 7 pm. Getting in is free; food is extra.|Plus de 100 sortes de tamales et 30 d’atole, de 10 h à 19 h. Entrée gratuite ; la nourriture est en plus.
+Lectura en voz alta del libro de Jimmy Liao, para niñas y niños.|A read-aloud of Jimmy Liao’s book, for children.|Lecture à voix haute du livre de Jimmy Liao, pour les enfants.
+Visita guiada para conocer las obras con las manos. Pregunta por el cupo.|A guided visit to know the works by touch. Ask about availability.|Une visite guidée pour découvrir les œuvres du bout des doigts. Renseignez-vous sur les places.
+Escribe y manda un mensaje como hace cien años. De 12:00 a 14:00.|Write and send a message as they did a hundred years ago. From 12 to 2 pm.|Écrivez et envoyez un message comme il y a cent ans. De 12 h à 14 h.
+Actividades para niñas y niños en vacaciones, de 11:00 a 16:00. Las horas son sugeridas.|Holiday activities for children, 11 am to 4 pm. Times are suggestions.|Activités pour les enfants en vacances, de 11 h à 16 h. Les heures sont suggérées.
+Obra ligada al Instituto Politécnico Nacional, hasta el 31 de enero, de 10:00 a 17:00. Las horas son sugeridas.|Art linked to the Instituto Politécnico Nacional, until January 31, 10 am to 5 pm. Times are suggestions.|Œuvres liées à l’Instituto Politécnico Nacional, jusqu’au 31 janvier, de 10 h à 17 h. Les heures sont suggérées.
+General $70; martes y miércoles $50.|General $70; Tuesdays and Wednesdays $50.|Plein tarif 70 $ ; mardi et mercredi 50 $.
 `;
 exports.UI_MORE = ROWS.trim().split('\n').map((l) => l.split('|'));
 
@@ -20002,6 +20642,20 @@ function planExperience(x, r, now = new Date()) {
 /** Costo por persona sin traslados, para la tarjeta. Incluye solo precios conocidos. */
 const pricePer = (x, r) => x.stops.filter((s) => s !== LUCHA).reduce((a, s) => a + (0, engine_1.costOf)((0, catalog_1.placeById)(s), { people: r.people, date: '2027-01-05', ...(r.foreign ? { foreign: true } : {}) }) / r.people, 0);
 exports.pricePer = pricePer;
+
+},
+"apps/mobile/src/state/notice.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.openMenu = exports.notify = exports.listenMenu = exports.listenNotice = void 0;
+let onNotice = null, onMenu = null;
+const listenNotice = (f) => { onNotice = f; };
+exports.listenNotice = listenNotice;
+const listenMenu = (f) => { onMenu = f; };
+exports.listenMenu = listenMenu;
+const notify = (n) => onNotice?.(n);
+exports.notify = notify;
+const openMenu = () => onMenu?.();
+exports.openMenu = openMenu;
 
 },
 "apps/mobile/src/state/location.js":(module,exports,require)=>{"use strict";
@@ -20139,6 +20793,7 @@ exports.Btn = Btn;
 exports.Pill = Pill;
 exports.Sheet = Sheet;
 exports.Header = Header;
+exports.MenuBtn = MenuBtn;
 exports.DemoNote = DemoNote;
 const Haptics = __importStar(require("expo-haptics"));
 const react_1 = __importStar(require("react"));
@@ -20148,6 +20803,7 @@ const react_native_svg_1 = __importStar(require("react-native-svg"));
 const art_1 = require("apps/mobile/src/design/art.js");
 const tokens_1 = require("apps/mobile/src/design/tokens.js");
 const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const notice_1 = require("apps/mobile/src/state/notice.js");
 const store_1 = require("apps/mobile/src/state/store.js");
 /** Abre un enlace externo (Google Maps, fuentes, redes). */
 const open = (url) => { void react_native_1.Linking.openURL(url).catch(() => undefined); };
@@ -20188,6 +20844,7 @@ const ICONS = {
     bus: 'M5 5.5h14v11H5zM5 11.500h14M8 16.500v2.500M16 16.500v2.500M8 14h.01M16 14h.01', car: 'M4.500 16.500v-4l2-5.500h11l2 5.500v4zM4.500 12.500h15M7 16.500v2M17 16.500v2M8 14.500h.01M16 14.500h.01', chat: 'M4.500 5h15v11H11l-4.500 3.500V16h-2zM8.500 9h7M8.500 12h4.500',
     wheel: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 3.5v17M3.5 12h17M6 6l12 12M18 6 6 18', vote: 'M4.5 10.5h15V20h-15zM8 10.5V4h8v6.5M10 7l1.500 1.500L14 5.800', bill: 'M6 3.500h12V20.500l-3-1.800-3 1.800-3-1.800-3 1.800zM9 8h6M9 12h6M9 15.500h3',
     flag: 'M6 21V4M6 4.500h12l-2.500 4L18 12.500H6', list: 'M4.500 6.500l1.300 1.300L8 5.300M4.500 12.500l1.300 1.300L8 11.300M4.500 18.500l1.300 1.300L8 17.300M11.500 7h8M11.500 13h8M11.500 19h8', spark: 'M12 3.500l1.900 6.600L20.500 12l-6.600 1.900L12 20.500l-1.900-6.600L3.500 12l6.600-1.900z',
+    menu: 'M4 7h16M4 12h16M4 17h16',
     walk: 'M13 6.2a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4zM9 21l2.5-6-1.5-3.5 1-4 2.5 2 3 1M10.5 7.5 8 9.5v3M13.5 15.5 16 21',
 };
 function Icon({ name, size = 24, color, fill }) {
@@ -20247,7 +20904,15 @@ function Header({ title, onBack, right }) {
         react_1.default.createElement(Tap, { onPress: onBack, label: "Volver", style: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' } },
             react_1.default.createElement(Icon, { name: "back", color: t.ink })),
         react_1.default.createElement(T, { kind: "label", style: { flex: 1, textAlign: 'center' }, lines: 1 }, title),
-        react_1.default.createElement(react_native_1.View, { style: { minWidth: 44, alignItems: 'flex-end' } }, right)));
+        react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' } },
+            right,
+            react_1.default.createElement(MenuBtn, { flat: true }))));
+}
+/** Botón de menú: abre todas las secciones desde cualquier pantalla. */
+function MenuBtn({ flat }) {
+    const t = (0, store_1.useTheme)();
+    return react_1.default.createElement(Tap, { onPress: notice_1.openMenu, label: "Abrir men\u00FA", style: { width: flat ? 44 : 46, height: flat ? 44 : 46, borderRadius: 23, flexShrink: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: flat ? 'transparent' : t.card } },
+        react_1.default.createElement(Icon, { name: "menu", color: t.ink }));
 }
 function DemoNote({ color }) {
     const t = (0, store_1.useTheme)();
@@ -20322,7 +20987,7 @@ const shot = (id) => id.startsWith('amb:') ? null : (0, photos_1.photo)(id) ?? (
 const MOOD_OF = {
     coctel: ['handshake', 'mauro', 'hanky', 'tlecan', 'baltra', 'brujas', 'kaito', 'clandestina'], cantina: ['opera', 'gallo', 'tiopepe', 'covadonga', 'leonoro', 'sella'], azotea: ['terrazacat', 'supra', 'balcon'],
     tacos: ['cocuyos', 'huequito', 'vilsito', 'turix', 'orinoco', 'tizoncito'], mercado: ['medellin'], cafe: ['avellaneda'], juegos: ['elocho', 'duende', 'raven'], taller: ['luaa'], musica: ['zinco'],
-    amigos: [], pareja: [], arte: [], parque: [], teatro: [], lucha: [], baile: [], familia: [], portada: [],
+    amigos: [], pareja: [], arte: [], parque: ['jardinchap', 'audiorama'], teatro: [], lucha: [], baile: ['esquinabaile'], familia: [], portada: [],
 };
 const BY_PLACE = new Map(Object.entries(MOOD_OF).flatMap(([k, v]) => v.map((x) => [x, k])));
 const ambient = (id) => (id.startsWith('amb:') ? id.slice(4) : shot(id) ? null : BY_PLACE.get(id) ?? null);
@@ -20465,9 +21130,37 @@ exports.PHOTOS = {
     zoologico: P("zoologico.jpg", 'Nonbeach', 'CC BY-SA 3.0', 'Dgzentradachapultepec.JPG'),
     bazarsabado: P("bazarsabado.jpg", 'Danielmum2', 'CC BY-SA 4.0', 'Entrada de El Bazaar Sábado.jpg'),
     memoria: P("memoria.jpg", 'Museo Memoria y Tolerancia', 'CC BY-SA 4.0', 'Museo Memoria y Tolerancia 2.jpg'),
+    postal: P("postal.jpg", 'ProtoplasmaKid', 'CC BY-SA 4.0', 'Vista aérea del Palacio Postal (cropped).jpg'),
+    culturasmundo: P("culturasmundo.jpg", 'Betoqa', 'CC BY-SA 3.0', 'Museo Nacional de las Culturas.JPG'),
+    ccemx: P("ccemx.jpg", 'Henryficar', 'CC BY-SA 4.0', 'Centro cultural España.jpg'),
+    archivofoto: P("archivofoto.jpg", 'B.jars', 'CC BY-SA 4.0', 'Fachada del Museo Archivo de la Fotografía.jpg'),
+    shcp: P("shcp.jpg", 'Thelmadatter', 'Dominio público', 'MuseoSCPDF.JPG'),
+    telegrafo: P("telegrafo.jpg", 'Henryficar', 'CC BY-SA 4.0', 'Museo del telegrafo.jpg'),
+    catedral: P("catedral.jpg", 'ProtoplasmaKid', 'CC BY-SA 4.0', 'Catedral Metropolitana de la Ciudad de México 1.jpg'),
+    eco: P("eco.jpg", 'Ramiro Chaves, Museo Experimental El Eco', 'CC BY-SA 4.0', 'Patioeleco.jpg'),
+    ccd: P("ccd.jpg", 'Diego Delso, delso.photo', 'CC BY-SA 3.0', 'Estela de Luz y Torre Mayor, México D.F., México, 2014-10-13, DD 03.JPG'),
+    acuarela: P("acuarela.jpg", 'AlejandroLinaresGarcia', 'CC BY-SA 4.0', 'HouseGardenAcuarela.JPG'),
+    biodiversidad: P("biodiversidad.jpg", 'Juan Carlos Fonseca Mata', 'CC BY-SA 4.0', 'Pabellón Nacional de la Biodiversidad, CU UNAM.jpg'),
+    lospinos: P("lospinos.jpg", 'Drkgk', 'CC BY-SA 4.0', 'Los Pinos, Mexico 2018.jpg'),
+    casadellago: P("casadellago.jpg", 'Jesman 007', 'CC BY-SA 3.0', 'Casa del Lago 1.JPG'),
+    segunda: P("segunda.jpg", 'ProtoplasmaKid', 'CC BY-SA 4.0', 'Cárcamo de Dolores - 2.JPG'),
+    castellanos: P("castellanos.jpg", 'Cristofor Ferrandis', 'CC BY-SA 4.0', 'Fachada del Centro Cultural Bella Época.jpg'),
+    tlatelolco: P("tlatelolco.jpg", 'Alejandro Cáceres', 'CC BY-SA 4.0', 'Vista lateral del Templo de Santiago Tlatelolco.jpg'),
+    bosquetlalpan: P("bosquetlalpan.jpg", 'Kmkg', 'CC BY-SA 3.0', 'Bosque de Tlalpan.jpg'),
+    islas: P("islas.jpg", 'José Miguel García Fernández', 'CC BY-SA 4.0', 'Biblioteca Central-vista sur-islas.jpg'),
+    ohira: P("ohira.jpg", 'Henryficar', 'CC BY-SA 4.0', 'Puente Parque Masayoshi Ōhira.jpg'),
+    aragon: P("aragon.jpg", 'Thayne Tuason', 'CC BY-SA 4.0', 'Bosque de Aragon- picnic shelter.jpg'),
+    tezozomoc: P("tezozomoc.jpg", 'Adrián Cerón', 'CC BY-SA 4.0', 'Lago Tezozómoc.jpg'),
+    plazario: P("plazario.jpg", 'Jake Galán', 'CC BY-SA 3.0', 'Plaza Río de Janeiro Colonia Roma.JPG'),
+    amsterdam: P("amsterdam.jpg", 'ProtoplasmaKid', 'CC BY-SA 3.0', 'Avenida Amsterdam - Colonia Condesa 2.JPG'),
+    santodomingo: P("santodomingo.jpg", 'YoelResidente', 'CC BY-SA 4.0', 'Plaza de Santo Domingo.jpg'),
+    jamaica: P("jamaica.jpg", 'Thelmadatter', 'Dominio público', 'FlowerStallJamaicaMarketDF.JPG'),
+    cinetecaartes: P("cinetecaartes.jpg", 'Autoría en Wikimedia Commons', 'CC BY-SA 4.0', 'Fachada de la Cineteca Nacional de las Artes.jpg'),
+    muralismo: P("muralismo.jpg", 'Kgv88', 'CC BY-SA 3.0', 'Rivera Murals in the Patio in the SEP 2.JPG'),
+    danzon: P("danzon.jpg", 'Thomas Ledl', 'CC BY-SA 4.0', 'Mexico df - Plaza de la Ciudadela.jpg'),
 };
 /** null cuando aún no hay foto con licencia: la app dibuja un cartel propio, nunca usa la foto de otro lugar. */
-const photo = (id) => exports.PHOTOS[id] ?? null;
+const photo = (id) => exports.PHOTOS[id === 'forocineteca' ? 'cineteca' : id] ?? null;
 exports.photo = photo;
 const photoPage = (p) => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.file.replace(/ /g, '_'))}`;
 exports.photoPage = photoPage;
@@ -20526,7 +21219,7 @@ const kit_1 = require("apps/mobile/src/ui/kit.js");
 const photo_1 = require("apps/mobile/src/ui/photo.js");
 const eventPrice = (e) => (e.price === null ? 'Precio por confirmar' : e.price === 0 ? 'Entrada libre' : e.priceMax ? `De ${(0, format_1.money)(e.price)} a ${(0, format_1.money)(e.priceMax)}` : `${(0, format_1.money)(e.price)} por persona`);
 exports.eventPrice = eventPrice;
-const photoId = (e) => { const v = events_1.VENUES[e.venue]; return 'photo' in v ? v.photo : e.kind === 'teatro' ? 'amb:teatro' : e.kind === 'lucha' ? 'amb:lucha' : e.genres.length || e.kind === 'concierto' ? 'amb:musica' : `cartel-${e.id}`; };
+const photoId = (e) => { const v = events_1.VENUES[e.venue]; return 'photo' in v ? v.photo : e.kind === 'teatro' ? 'amb:teatro' : e.kind === 'lucha' ? 'amb:lucha' : e.kind === 'feria' ? 'amb:mercado' : e.genres.length || e.kind === 'concierto' ? 'amb:musica' : `cartel-${e.id}`; };
 /** Estilos y artistas. Cambian el orden de la agenda y el puntaje de los lugares con esa música. */
 function MusicPick() {
     const { taste, patch, setArtists, t } = (0, store_1.useStore)(), [text, setText] = (0, react_1.useState)('');
@@ -20618,7 +21311,7 @@ function EventSheet({ id, date, onClose }) {
                 react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Como falta la hora del concierto, te damos una tarde por la zona y t\u00FA ajustas.")) : null,
         react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 10 } },
             e.price === 0 ? null : react_1.default.createElement(kit_1.Btn, { title: "Buscar boletos", tone: "sun", icon: "ticket", style: { flex: 1, paddingHorizontal: 8 }, onPress: () => (0, kit_1.open)((0, events_1.ticketUrl)(e)) }),
-            e.kind === 'teatro' || e.kind === 'lucha' ? null : react_1.default.createElement(kit_1.Btn, { title: "Escuchar", tone: "quiet", icon: "music", style: { flex: 1, paddingHorizontal: 8 }, onPress: () => (0, kit_1.open)((0, events_1.listenUrl)(e)) })),
+            !e.genres.length || e.kind === 'teatro' ? null : react_1.default.createElement(kit_1.Btn, { title: "Escuchar", tone: "quiet", icon: "music", style: { flex: 1, paddingHorizontal: 8 }, onPress: () => (0, kit_1.open)((0, events_1.listenUrl)(e)) })),
         react_1.default.createElement(GetThere_1.GetThere, { place: v, arrive: times[0] }),
         react_1.default.createElement(react_native_1.View, { style: { gap: 2 } },
             (0, events_1.match)(e, taste) ? null : e.genres.length && !taste.genres.length ? react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Dinos tu m\u00FAsica en Perfil y ponemos primero lo que te gusta.") : null,
@@ -20811,7 +21504,7 @@ function Builder() {
                     no.length ? react_1.default.createElement(react_1.default.Fragment, null,
                         react_1.default.createElement(kit_1.T, { kind: "head", style: { paddingTop: 12 } }, "No caben por ahora"),
                         no.slice(0, 5).map((o) => react_1.default.createElement(Row, { key: o.place.id, place: o.place, dim: true, onSee: () => setSee(o.place.id), a: o.why }))) : null))),
-        react_1.default.createElement(react_native_1.View, { style: { padding: 12, paddingHorizontal: 20, paddingBottom: 12 + inset.bottom, borderTopWidth: 1, borderColor: t.line, backgroundColor: t.card } },
+        react_1.default.createElement(react_native_1.View, { style: { padding: 12, paddingHorizontal: 20, paddingBottom: 18 + inset.bottom, borderTopWidth: 1, borderColor: t.line, backgroundColor: t.card } },
             react_1.default.createElement(kit_1.Btn, { title: plan.stops.length ? `Ver mi plan: ${plan.total ? (0, format_1.money)(plan.total) : '$0'}` : 'Agrega una parada para seguir', disabled: !plan.stops.length, onPress: () => { putPlan(plan); router.replace(`/plan/${plan.id}`); } })),
         react_1.default.createElement(kit_1.Sheet, { open: edit !== null, onClose: apply, title: edit === 'dinero' ? '¿Cuánto quieren gastar?' : '¿Cuánto tiempo tienen?' },
             edit === 'dinero' ? react_1.default.createElement(choices_1.BudgetPick, null) : react_1.default.createElement(choices_1.TimePick, null),
@@ -21051,6 +21744,7 @@ exports.PlaceSheet = PlaceSheet;
 const expo_router_1 = require("expo-router");
 const react_1 = __importStar(require("react"));
 const react_native_1 = require("react-native");
+const activities_1 = require("apps/mobile/src/core/activities.js");
 const catalog_1 = require("apps/mobile/src/core/catalog.js");
 const engine_1 = require("apps/mobile/src/core/engine.js");
 const i18n_1 = require("apps/mobile/src/core/i18n.js");
@@ -21060,6 +21754,7 @@ const status_1 = require("apps/mobile/src/core/status.js");
 const tokens_1 = require("apps/mobile/src/design/tokens.js");
 const store_1 = require("apps/mobile/src/state/store.js");
 const kit_1 = require("apps/mobile/src/ui/kit.js");
+const Reviews_1 = require("apps/mobile/src/ui/Reviews.js");
 const GetThere_1 = require("apps/mobile/src/ui/GetThere.js");
 const events_1 = require("apps/mobile/src/ui/events.js");
 const photo_1 = require("apps/mobile/src/ui/photo.js");
@@ -21151,6 +21846,7 @@ function PlaceSheet({ id, onClose }) {
     const p = id ? (0, catalog_1.placeById)(id) : null;
     if (!p)
         return null;
+    const ideas = (0, activities_1.activitiesAt)(p.id), near = catalog_1.PLACES.filter((q) => q.id !== p.id && q.cat !== p.cat).map((q) => ({ q, d: (0, engine_1.km)(p, q) })).filter((x) => x.d < 0.9).sort((a, b) => a.d - b.d).slice(0, 3).map((x) => ({ ...x, min: Math.max(2, Math.round((x.d / engine_1.TRANSPORT.pie.kmh) * 60)) }));
     if (p.event)
         return react_1.default.createElement(events_1.EventSheet, { id: p.event, date: id?.split(':')[2], onClose: onClose });
     return (react_1.default.createElement(kit_1.Sheet, { open: true, onClose: onClose, title: p.name, cover: react_1.default.createElement(react_native_1.View, { style: { height: 300 } },
@@ -21161,7 +21857,9 @@ function PlaceSheet({ id, onClose }) {
         react_1.default.createElement(react_native_1.View, { style: { gap: 4 } },
             react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.sub }, `${(0, i18n_1.tr)(catalog_1.CATEGORIES[p.cat])}, ${(0, i18n_1.tr)(catalog_1.ZONES[p.zone].name)}`),
             react_1.default.createElement(kit_1.T, { kind: "title", heading: true }, p.name),
-            react_1.default.createElement(kit_1.T, { style: { paddingTop: 4 } }, p.blurb)),
+            react_1.default.createElement(kit_1.T, { style: { paddingTop: 4, fontSize: 17 } }, p.blurb),
+            react_1.default.createElement(react_native_1.View, { style: { paddingTop: 6 } },
+                react_1.default.createElement(Reviews_1.Detail, { id: p.id }))),
         react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 10 } },
             react_1.default.createElement(kit_1.Btn, { title: "Armar plan aqu\u00ED", style: { flex: 1.3, paddingHorizontal: 12 }, onPress: () => { const plan = (0, engine_1.planWith)(p, request); putPlan(plan); onClose(); router.push(`/plan/${plan.id}`); } }),
             react_1.default.createElement(kit_1.Btn, { title: "C\u00F3mo llegar", tone: "quiet", style: { flex: 1, paddingHorizontal: 10 }, onPress: () => (0, kit_1.open)((0, links_1.mapsUrl)(p)) })),
@@ -21169,18 +21867,28 @@ function PlaceSheet({ id, onClose }) {
             react_1.default.createElement(Hours, { place: p }),
             react_1.default.createElement(Fact, { icon: "wallet", a: (0, exports.priceText)(p, request.foreign), b: p.priceNote }),
             react_1.default.createElement(Fact, { icon: "pin", a: p.address, b: `Visita sugerida: ${(0, format_1.span)(p.mins)}` }),
-            react_1.default.createElement(Fact, { icon: "people", a: p.adults ? 'Solo mayores de 18' : 'Para todas las edades', b: [p.access ? 'Accesible en silla de ruedas' : 'Accesibilidad sin confirmar', p.pets ? 'admite mascotas' : ''].filter(Boolean).map(i18n_1.tr).join(', ') }),
-            react_1.default.createElement(Fact, { icon: "bulb", a: p.tip })),
-        react_1.default.createElement(GetThere_1.GetThere, { place: p }),
+            react_1.default.createElement(Fact, { icon: "people", a: p.adults ? 'Solo mayores de 18' : 'Para todas las edades', b: [p.access ? 'Accesible en silla de ruedas' : 'Accesibilidad sin confirmar', p.pets ? 'admite mascotas' : ''].filter(Boolean).map(i18n_1.tr).join(', ') })),
         react_1.default.createElement(react_native_1.View, { style: { gap: 12, paddingTop: 12 } },
-            react_1.default.createElement(kit_1.T, { kind: "head", heading: true }, "Lo que dice la gente"),
-            p.press ? react_1.default.createElement(kit_1.Tap, { onPress: () => (0, kit_1.open)(p.press?.url ?? ''), label: `${p.press.who}: ${p.press.text} Leer`, style: { borderLeftWidth: 3, borderColor: t.route, paddingLeft: 14, gap: 2 } },
-                react_1.default.createElement(kit_1.T, { kind: "label" }, p.press.text),
-                react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, p.press.who)) : null,
+            react_1.default.createElement(Reviews_1.Reviews, { place: p }),
             react_1.default.createElement(react_native_1.View, { style: [(0, kit_1.card)(t), { overflow: 'hidden' }] },
-                react_1.default.createElement(Out, { label: "Rese\u00F1as en Google Maps", sub: "Calificaci\u00F3n, comentarios y fotos al d\u00EDa", url: (0, links_1.mapsUrl)(p) }),
                 react_1.default.createElement(Out, { label: "Videos en TikTok", sub: "Visitas recientes de otras personas", url: (0, links_1.tiktokUrl)(p) }),
-                react_1.default.createElement(Out, { label: "Fotos en Instagram", sub: "Lo que est\u00E1n publicando", url: (0, links_1.instagramUrl)(p) }))),
+                react_1.default.createElement(Out, { label: "Fotos en Instagram", sub: "Lo que est\u00E1n publicando", url: (0, links_1.instagramUrl)(p) })),
+            react_1.default.createElement(GetThere_1.GetThere, { place: p }),
+            ideas.length ? react_1.default.createElement(react_native_1.View, { style: { gap: 10, paddingTop: 12 } },
+                react_1.default.createElement(kit_1.T, { kind: "head", heading: true }, "Qu\u00E9 puedes hacer aqu\u00ED"),
+                ideas.map((a) => react_1.default.createElement(kit_1.Tap, { key: a.id, onPress: () => { onClose(); router.push(`/actividad/${a.id}`); }, label: (0, i18n_1.tr)(a.title), style: [(0, kit_1.card)(t), { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: tokens_1.RADIUS.m }] },
+                    react_1.default.createElement(kit_1.Icon, { name: "spark", color: t.route, size: 21 }),
+                    react_1.default.createElement(kit_1.T, { kind: "label", style: { flex: 1 } }, a.title),
+                    react_1.default.createElement(kit_1.Icon, { name: "next", size: 17, color: t.sub })))) : null),
+        near.length ? react_1.default.createElement(react_native_1.View, { style: { gap: 10, paddingTop: 12 } },
+            react_1.default.createElement(kit_1.T, { kind: "head", heading: true }, "A unos pasos"),
+            near.map((x) => react_1.default.createElement(kit_1.Tap, { key: x.q.id, onPress: () => { const plan = (0, engine_1.planWith)(x.q, { ...request, zone: x.q.zone }); putPlan(plan); onClose(); router.push(`/plan/${plan.id}`); }, label: `${x.q.name}. ${(0, i18n_1.tr)('Armar plan aquí')}`, style: { flexDirection: 'row', alignItems: 'center', gap: 12 } },
+                react_1.default.createElement(react_native_1.View, { style: { width: 58, height: 58, borderRadius: 14, overflow: 'hidden', backgroundColor: '#11142D' } },
+                    react_1.default.createElement(photo_1.Pic, { id: x.q.id })),
+                react_1.default.createElement(react_native_1.View, { style: { flex: 1, minWidth: 0 } },
+                    react_1.default.createElement(kit_1.T, { kind: "label", lines: 1 }, x.q.name),
+                    react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub, lines: 1 }, `${x.min} min a pie`)),
+                react_1.default.createElement(kit_1.T, { kind: "small", color: t.primary, style: { fontFamily: tokens_1.FONT.strong } }, "Armar plan")))) : null,
         react_1.default.createElement(react_native_1.View, { style: { gap: 8, paddingTop: 12 } },
             react_1.default.createElement(kit_1.T, { kind: "head", heading: true }, "Tu opini\u00F3n"),
             react_1.default.createElement(MyReview, { id: p.id })),
@@ -21212,6 +21920,132 @@ function statusNow(p, now = new Date()) {
     if (m < today[1])
         return { open: true, text: `Abierto hasta ${(0, format_1.clock)(today[1])}` };
     return { open: false, text: 'Ya cerró' };
+}
+
+},
+"apps/mobile/src/ui/Reviews.js":(module,exports,require)=>{"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Detail = void 0;
+exports.Reviews = Reviews;
+const react_1 = __importStar(require("react"));
+const react_native_1 = require("react-native");
+const format_1 = require("apps/mobile/src/core/format.js");
+const details_1 = require("apps/mobile/src/core/details.js");
+const links_1 = require("apps/mobile/src/core/links.js");
+const reviews_1 = require("apps/mobile/src/core/reviews.js");
+const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const store_1 = require("apps/mobile/src/state/store.js");
+const kit_1 = require("apps/mobile/src/ui/kit.js");
+const photo_1 = require("apps/mobile/src/ui/photo.js");
+/** Opiniones en tarjetas que se deslizan. Cada una dice de quién es; nunca se inventa ni se copia una reseña. */
+function Reviews({ place: p }) {
+    const { t, reviews } = (0, store_1.useStore)(), W = Math.min((0, react_native_1.useWindowDimensions)().width, 480) * 0.76, [live, setLive] = (0, react_1.useState)(null), mine = reviews[p.id];
+    (0, react_1.useEffect)(() => { let on = true; setLive(null); void (0, reviews_1.liveReviews)(p.id).then((x) => { if (on)
+        setLive(x); }); return () => { on = false; }; }, [p.id]);
+    const box = { width: W, minHeight: 176, borderRadius: tokens_1.RADIUS.m, padding: 18, gap: 8, borderWidth: 1, borderColor: t.line, backgroundColor: t.card };
+    const Who = ({ tag, name }) => react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
+        react_1.default.createElement(react_native_1.View, { style: { borderRadius: 7, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: t.sun } },
+            react_1.default.createElement(kit_1.T, { kind: "small", color: t.onSun, style: { fontSize: 12, lineHeight: 16, fontFamily: tokens_1.FONT.strong } }, tag)),
+        name ? react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.sub, lines: 1, style: { flex: 1 } }, name) : null);
+    return (react_1.default.createElement(react_native_1.View, { style: { gap: 12 } },
+        react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 } },
+            react_1.default.createElement(kit_1.T, { kind: "head", heading: true, style: { flex: 1 } }, "Lo que dicen de este lugar"),
+            live?.rating ? react_1.default.createElement(kit_1.T, { kind: "label", raw: true, color: t.primary }, `★ ${live.rating.toFixed(1)}  (${live.count})`) : null),
+        react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, snapToInterval: W + 12, decelerationRate: "fast", style: { marginHorizontal: -24 }, contentContainerStyle: { gap: 12, paddingHorizontal: 24, paddingBottom: 4 } },
+            live?.reviews.map((x) => (react_1.default.createElement(kit_1.Tap, { key: x.author + x.when, onPress: () => (0, kit_1.open)(x.url ?? (0, links_1.mapsUrl)(p)), label: `${x.author}. ${x.text}`, style: box },
+                react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
+                    react_1.default.createElement(kit_1.T, { kind: "label", raw: true, lines: 1, style: { flex: 1 } }, x.author),
+                    react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.sub }, x.when)),
+                react_1.default.createElement(photo_1.Stars, { value: x.stars, size: 16 }),
+                react_1.default.createElement(kit_1.T, { raw: true, lines: 6 }, x.text),
+                react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.sub }, "Google Maps")))),
+            mine ? react_1.default.createElement(react_native_1.View, { style: box },
+                react_1.default.createElement(Who, { tag: "Tu opini\u00F3n" }),
+                react_1.default.createElement(photo_1.Stars, { value: mine.stars, size: 18 }),
+                mine.note ? react_1.default.createElement(kit_1.T, { raw: true, lines: 5 }, mine.note) : null,
+                react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, (0, format_1.longDate)(mine.date))) : null,
+            p.press ? react_1.default.createElement(kit_1.Tap, { onPress: () => (0, kit_1.open)(p.press?.url ?? ''), label: `${p.press.who}: ${p.press.text} Leer`, style: box },
+                react_1.default.createElement(Who, { tag: "Prensa", name: p.press.who }),
+                react_1.default.createElement(kit_1.T, { kind: "label", lines: 6, style: { flex: 1 } }, p.press.text),
+                react_1.default.createElement(kit_1.T, { kind: "small", color: t.primary }, "Leer la nota")) : null,
+            react_1.default.createElement(react_native_1.View, { style: box },
+                react_1.default.createElement(Who, { tag: "Qu\u00E9 plan? dice" }),
+                react_1.default.createElement(kit_1.T, { lines: 7, style: { flex: 1 } }, p.tip),
+                react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Consejo de nuestro equipo")),
+            live ? null : (react_1.default.createElement(kit_1.Tap, { onPress: () => (0, kit_1.open)((0, links_1.mapsUrl)(p)), label: "Leer rese\u00F1as en Google Maps", style: [box, { backgroundColor: t.primary, borderColor: t.primary, justifyContent: 'space-between' }] },
+                react_1.default.createElement(kit_1.Icon, { name: "star", color: "#FECC06", fill: "#FECC06", size: 28 }),
+                react_1.default.createElement(kit_1.T, { kind: "head", color: t.onPrimary }, "Leer rese\u00F1as en Google Maps"),
+                react_1.default.createElement(kit_1.T, { kind: "small", color: t.onPrimary }, "Calificaci\u00F3n, comentarios y fotos de quienes ya fueron"))))));
+}
+/** Segundo párrafo de la ficha: qué hay y cómo aprovecharlo. */
+const Detail = ({ id }) => { const { t } = (0, store_1.useStore)(), d = (0, details_1.detailOf)(id); return d ? react_1.default.createElement(kit_1.T, { color: t.sub }, d) : null; };
+exports.Detail = Detail;
+
+},
+"apps/mobile/src/core/reviews.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.liveReviews = liveReviews;
+const i18n_1 = require("apps/mobile/src/core/i18n.js");
+let off = false;
+/** En la web la función vive en el mismo sitio; en el teléfono, en EXPO_PUBLIC_API_URL. */
+const base = () => {
+    const env = typeof process === 'undefined' ? undefined : process.env.EXPO_PUBLIC_API_URL, at = globalThis.location;
+    if (env)
+        return env;
+    return at?.protocol === 'https:' && /(^|\.)vercel\.app$|queplan/.test(at.hostname ?? '') ? '' : null;
+};
+/** null: la conexión con Google todavía no está activada, o falló. */
+async function liveReviews(id) {
+    const b = base();
+    if (b === null || off)
+        return null;
+    try {
+        const r = await fetch(`${b}/api/resenas?id=${encodeURIComponent(id)}&l=${(0, i18n_1.getLang)()}`);
+        if (!r.ok)
+            return null;
+        const d = (await r.json());
+        if (!d.on) {
+            off = true;
+            return null;
+        }
+        return d.reviews?.length ? { rating: d.rating ?? null, count: d.count ?? 0, url: d.url ?? null, reviews: d.reviews } : null;
+    }
+    catch {
+        return null;
+    }
 }
 
 },
@@ -21309,7 +22143,7 @@ function Tell() {
                         react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Zona"),
                         react_1.default.createElement(kit_1.T, { kind: "label" }, catalog_1.ZONES[r.zone].name)),
                     react_1.default.createElement(kit_1.Icon, { name: "down", size: 18, color: t.sub })))),
-        react_1.default.createElement(react_native_1.View, { style: { padding: 12, paddingHorizontal: 20, paddingBottom: 12 + inset.bottom, borderTopWidth: 1, borderColor: t.line, backgroundColor: t.card } },
+        react_1.default.createElement(react_native_1.View, { style: { padding: 12, paddingHorizontal: 20, paddingBottom: 18 + inset.bottom, borderTopWidth: 1, borderColor: t.line, backgroundColor: t.card } },
             react_1.default.createElement(kit_1.Btn, { title: "Trazar mis planes", icon: "route", onPress: go })),
         react_1.default.createElement(kit_1.Sheet, { open: zone, onClose: () => setZone(false), title: "\u00BFPor d\u00F3nde quieres andar?" },
             react_1.default.createElement(choices_1.ZonePick, { onDone: () => setZone(false) }))));
@@ -21907,7 +22741,7 @@ function Create() {
             react_1.default.createElement(react_native_1.View, { pointerEvents: "none", style: { position: 'absolute', top: 0, left: -10 } },
                 react_1.default.createElement(deco_1.Banner, { w: W * 0.34 })),
             react_1.default.createElement(deco_1.Cut, { id: "bugambilia", w: W * 0.3, h: W * 0.3, style: { position: 'absolute', right: -W * 0.07, top: -W * 0.05 } })),
-        react_1.default.createElement(react_native_1.View, { pointerEvents: "box-none", style: { position: 'absolute', left: 20, right: 20, bottom: TabBar_1.TAB_SPACE - 2 } },
+        react_1.default.createElement(react_native_1.View, { pointerEvents: "box-none", style: { position: 'absolute', left: 20, right: 20, bottom: 14 } },
             react_1.default.createElement(kit_1.Btn, { title: "Armar mi ruta", after: "arrow", tone: "sun", style: { minHeight: 60, boxShadow: '0px 8px 22px rgba(17,20,45,0.28)' }, onPress: () => (0, LogoShow_1.curtain)(() => { generate(); router.push('/resultados'); }, 'Trazando tus planes') })),
         react_1.default.createElement(kit_1.Sheet, { open: open !== null, onClose: () => setOpen(null), title: open === 'when' ? '¿Cuándo?' : open === 'time' ? '¿Cuánto tiempo?' : open === 'zone' ? '¿Desde dónde?' : '¿Cómo se mueven?' },
             open === 'when' ? react_1.default.createElement(choices_1.WhenPick, null) : open === 'time' ? react_1.default.createElement(choices_1.TimePick, null) : open === 'zone' ? react_1.default.createElement(choices_1.ZonePick, { onDone: () => setOpen(null) }) : open === 'move' ? react_1.default.createElement(choices_1.TransportPick, null) : null,
@@ -21972,7 +22806,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.TAB_SPACE = void 0;
+exports.hasBar = exports.TAB_SPACE = void 0;
 exports.TabBar = TabBar;
 const react_1 = __importDefault(require("react"));
 const react_native_1 = require("react-native");
@@ -21981,20 +22815,27 @@ const i18n_1 = require("apps/mobile/src/core/i18n.js");
 const store_1 = require("apps/mobile/src/state/store.js");
 const brand_1 = require("apps/mobile/src/ui/brand.js");
 const kit_1 = require("apps/mobile/src/ui/kit.js");
-/** Espacio que las pantallas con pestañas dejan libre al final para la barra flotante. */
-exports.TAB_SPACE = 112;
+/** Aire al final de las pantallas con pestañas. La barra ya no flota: ocupa su propio lugar. */
+exports.TAB_SPACE = 32;
 const TABS = [['inicio', 'Inicio', 'home'], ['explorar', 'Explorar', 'compass'], ['crear', 'Crear', 'q'], ['planes', 'Mis planes', 'ticket'], ['perfil', 'Perfil', 'user']];
-/** Barra flotante con la Q oficial al centro, más arriba que las demás pestañas. */
-function TabBar({ active, onGo }) {
-    const t = (0, store_1.useTheme)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)();
-    return (react_1.default.createElement(react_native_1.View, { pointerEvents: "box-none", style: { position: 'absolute', left: 12, right: 12, bottom: Math.max(12, inset.bottom), zIndex: 5 } },
-        react_1.default.createElement(react_native_1.View, { accessibilityRole: "tablist", style: { flexDirection: 'row', backgroundColor: t.card, borderRadius: 30, paddingHorizontal: 6, borderWidth: t.dark ? 1 : 0, borderColor: t.line, boxShadow: '0px 10px 30px rgba(17,20,45,0.2)' } }, TABS.map(([id, label, icon]) => {
-            const on = active === id, name = id === 'planes' && (0, i18n_1.getLang)() !== 'es' ? 'Planes' : label, c = on ? t.primary : t.ink;
-            return (react_1.default.createElement(kit_1.Tap, { key: id, role: "tab", selected: on, label: label, onPress: () => onGo(id), style: { flex: 1, height: 66, alignItems: 'center', justifyContent: 'flex-end', gap: 2, paddingBottom: 9 } },
-                icon === 'q' ? react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: -20, width: 60, height: 60, borderRadius: 30, backgroundColor: '#FEF8F0', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: on ? t.route : t.card, boxShadow: '0px 6px 16px rgba(17,20,45,0.22)' } },
-                    react_1.default.createElement(brand_1.QMark, { size: 34 })) : react_1.default.createElement(kit_1.Icon, { name: icon, color: c, size: 25 }),
-                react_1.default.createElement(kit_1.T, { kind: "small", lines: 1, color: c, style: { fontSize: 12, lineHeight: 16, fontFamily: on ? 'DMSans_700Bold' : 'DMSans_500Medium' } }, name)));
-        }))));
+/** Pestaña que se ilumina en cada pantalla interior. */
+const PARENT = { plan: 'planes', experiencias: 'explorar', agenda: 'explorar', actividades: 'explorar', actividad: 'explorar', catalogo: 'explorar', herramientas: 'explorar', herramienta: 'explorar', resultados: 'crear', sorpresa: 'crear', cuentame: 'crear', armar: 'crear' };
+/** Bienvenida y gustos van a pantalla completa. Todo lo demás lleva menú. */
+const hasBar = (name) => name !== '' && name !== 'gustos';
+exports.hasBar = hasBar;
+/** Menú fijo de toda la app, con la Q oficial al centro. Se ve también dentro de un plan. */
+function TabBar({ screen, onGo }) {
+    const { t, saved } = (0, store_1.useStore)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)(), active = PARENT[screen] ?? screen;
+    return (react_1.default.createElement(react_native_1.View, { accessibilityRole: "tablist", style: { flexDirection: 'row', flexShrink: 0, zIndex: 5, backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line, paddingHorizontal: 6, paddingBottom: inset.bottom, boxShadow: '0px -6px 20px rgba(17,20,45,0.08)' } }, TABS.map(([id, label, icon]) => {
+        const on = active === id, name = id === 'planes' && (0, i18n_1.getLang)() !== 'es' ? 'Planes' : label, c = on ? t.primary : t.ink;
+        return (react_1.default.createElement(kit_1.Tap, { key: id, role: "tab", selected: on, label: id === 'planes' && saved.length ? `Mis planes: ${saved.length}` : label, onPress: () => onGo(id), style: { flex: 1, height: 62, alignItems: 'center', justifyContent: 'flex-end', gap: 2, paddingBottom: 8 } },
+            icon === 'q' ? react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: -12, width: 52, height: 52, borderRadius: 26, backgroundColor: '#FEF8F0', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: on ? t.route : t.card, boxShadow: '0px 4px 12px rgba(17,20,45,0.2)' } },
+                react_1.default.createElement(brand_1.QMark, { size: 30 })) : react_1.default.createElement(react_native_1.View, null,
+                react_1.default.createElement(kit_1.Icon, { name: icon, color: c, size: 25 }),
+                id === 'planes' && saved.length ? react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: -5, right: -11, minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 5, backgroundColor: t.route, alignItems: 'center', justifyContent: 'center' } },
+                    react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.dark ? '#0B0D1C' : '#FFFFFF', style: { fontSize: 11, lineHeight: 14, fontFamily: 'DMSans_700Bold' } }, saved.length > 9 ? '9+' : String(saved.length))) : null),
+            react_1.default.createElement(kit_1.T, { kind: "small", lines: 1, color: c, style: { fontSize: 12, lineHeight: 16, fontFamily: on ? 'DMSans_700Bold' : 'DMSans_500Medium' } }, name)));
+    })));
 }
 
 },
@@ -22139,6 +22980,9 @@ const expo_router_1 = require("expo-router");
 const react_1 = __importStar(require("react"));
 const react_native_1 = require("react-native");
 const react_native_safe_area_context_1 = require("react-native-safe-area-context");
+const activities_1 = require("apps/mobile/src/core/activities.js");
+const experiences_1 = require("apps/mobile/src/core/experiences.js");
+const feedTotal_1 = require("apps/mobile/src/core/feedTotal.js");
 const catalog_1 = require("apps/mobile/src/core/catalog.js");
 const engine_1 = require("apps/mobile/src/core/engine.js");
 const events_1 = require("apps/mobile/src/core/events.js");
@@ -22155,6 +22999,7 @@ const photo_1 = require("apps/mobile/src/ui/photo.js");
 const events_2 = require("apps/mobile/src/ui/events.js");
 const Guide_1 = require("apps/mobile/src/ui/Guide.js");
 const Experiences_1 = require("apps/mobile/src/screens/Experiences.js");
+const Activities_1 = require("apps/mobile/src/screens/Activities.js");
 const Tools_1 = require("apps/mobile/src/screens/Tools.js");
 const LogoShow_1 = require("apps/mobile/src/ui/LogoShow.js");
 const places_1 = require("apps/mobile/src/ui/places.js");
@@ -22168,6 +23013,9 @@ function Drift({ children }) {
 }
 /** La parada más fotogénica representa al plan. */
 const coverOf = (p) => {
+    const own = p.id.startsWith('act-') ? p.stops.find((s) => s.locked) : undefined;
+    if (own)
+        return own.placeId;
     const day = p.start < 17 * 60, rate = (x) => x.quality + (x.tags.includes('foto') ? 0.1 : 0) + ((0, photo_1.hasShot)(x.id) ? 1 : 0) - (day && (0, photo_1.isNight)(x.id) ? 0.8 : 0);
     return p.stops.map((s) => (0, catalog_1.placeById)(s.placeId)).reduce((a, b) => (rate(b) > rate(a) ? b : a)).id;
 };
@@ -22184,7 +23032,7 @@ function TellButton() {
         react_1.default.createElement(kit_1.Icon, { name: "next", color: t.onPrimary })));
 }
 function Home() {
-    const { request: r, t, patch, generate, putPlan, taste, guided, setGuided, isSaved, toggleSaved } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)();
+    const { request: r, t, patch, generate, putPlan, taste, guided, setGuided, isSaved, toggleSaved, saved: kept } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)();
     const win = (0, react_native_1.useWindowDimensions)(), heroH = Math.max(560, Math.min(760, win.height * 0.86));
     const [zone, setZone] = (0, react_1.useState)(false), [place, setPlace] = (0, react_1.useState)(null), [ev, setEv] = (0, react_1.useState)(null);
     const agenda = (0, react_1.useMemo)(() => (0, events_1.upcoming)(taste), [taste]), mine = agenda.filter((x) => x.m), shows = mine.length ? [...mine, ...agenda.filter((x) => !x.m)].slice(0, 10) : agenda.slice(0, 10);
@@ -22194,6 +23042,7 @@ function Home() {
     // Lo que abre el día elegido va primero.
     const rank = (p) => p.quality + ((0, engine_1.hoursOn)(p, r.date) ? 1 : 0), best = (a, b) => rank(b) - rank(a);
     const near = catalog_1.PLACES.filter((p) => p.zone === r.zone).sort(best), free = catalog_1.PLACES.filter((p) => p.price === 0).sort(best);
+    const ideas = (0, react_1.useMemo)(() => activities_1.KINDS.map((k, i) => activities_1.ACTIVITIES.filter((a) => a.kind.id === k.id)[i % 2] ?? activities_1.ACTIVITIES.find((a) => a.kind.id === k.id)), []);
     const go = () => { if (plan) {
         putPlan(plan);
         router.push(`/plan/${plan.id}`);
@@ -22206,13 +23055,14 @@ function Home() {
             react_1.default.createElement(Drift, null,
                 react_1.default.createElement(photo_1.Pic, { id: plan ? (0, exports.coverOf)(plan) : catalog_1.ZONES[r.zone].cover })),
             react_1.default.createElement(photo_1.Shade, { top: true, from: 0, to: 0.95 }),
-            react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: inset.top + 12, paddingHorizontal: 20 } },
+            react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: inset.top + 12, paddingHorizontal: 20 } },
                 react_1.default.createElement(kit_1.Tap, { onPress: () => (0, LogoShow_1.curtain)(() => undefined), label: "Ver la animaci\u00F3n de Qu\u00E9 plan?" },
-                    react_1.default.createElement(kit_1.Logo, { width: 104, plate: true })),
+                    react_1.default.createElement(kit_1.Logo, { width: win.width < 350 ? 78 : 104, plate: true })),
                 react_1.default.createElement(kit_1.Tap, { onPress: () => setZone(true), label: `Zona: ${catalog_1.ZONES[r.zone].name}. Cambiar`, style: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 46, flexShrink: 1, backgroundColor: t.card, borderRadius: tokens_1.RADIUS.pill, paddingHorizontal: 16 } },
                     react_1.default.createElement(kit_1.Icon, { name: "pin", size: 18, color: t.route }),
                     react_1.default.createElement(kit_1.T, { kind: "label", lines: 1, style: { flexShrink: 1, fontFamily: tokens_1.FONT.strong } }, catalog_1.ZONES[r.zone].name),
-                    react_1.default.createElement(kit_1.Icon, { name: "down", size: 15 }))),
+                    react_1.default.createElement(kit_1.Icon, { name: "down", size: 15 })),
+                react_1.default.createElement(kit_1.MenuBtn, null)),
             plan ? (react_1.default.createElement(react_native_1.View, { style: { padding: 22, paddingBottom: 26, gap: 12 } },
                 react_1.default.createElement(deco_1.Drop, { i: 3, from: -60, spin: -30 },
                     react_1.default.createElement(deco_1.Stamp, { text: `${(0, i18n_1.tr)((0, choices_1.whenLabel)(r).split(',')[0] ?? '')}, ${(0, format_1.clock)(plan.start)}`.toUpperCase() })),
@@ -22224,6 +23074,19 @@ function Home() {
                         react_1.default.createElement(kit_1.Icon, { name: "save", color: saved ? '#FD1B70' : '#11142D', fill: saved ? '#FD1B70' : 'none' }))))) : react_1.default.createElement(react_native_1.View, { style: { padding: 22, paddingBottom: 40, gap: 6 } },
                 react_1.default.createElement(deco_1.Title, { color: "#FFFFFF" }, "As\u00ED no cabe ning\u00FAn plan"),
                 react_1.default.createElement(kit_1.T, { color: "#D6D9EA" }, "Toca \u00ABArmar mi plan\u00BB y te decimos qu\u00E9 conviene mover."))),
+        kept.length ? react_1.default.createElement(Row, { title: "Tus planes guardados", more: () => router.navigate('/planes') }, kept.slice(0, 8).map((p) => (react_1.default.createElement(kit_1.Tap, { key: p.id, onPress: () => router.push(`/plan/${p.id}`), label: `${(0, i18n_1.tr)(p.title)}. ${(0, format_1.longDate)(p.request.date)}`, style: { width: 210, height: 150, borderRadius: tokens_1.RADIUS.m, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: '#0B0D1C' } },
+            react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } },
+                react_1.default.createElement(photo_1.Pic, { id: (0, exports.coverOf)(p) })),
+            react_1.default.createElement(photo_1.Shade, { to: 0.9 }),
+            react_1.default.createElement(photo_1.Illus, { id: (0, exports.coverOf)(p), short: true, style: { left: 8, top: 8 } }),
+            react_1.default.createElement(react_native_1.View, { style: { padding: 13 } },
+                react_1.default.createElement(kit_1.T, { kind: "label", color: "#FFFFFF", lines: 2, style: { fontFamily: tokens_1.FONT.strong } }, p.title),
+                react_1.default.createElement(kit_1.T, { kind: "small", color: "#FECC06" }, (0, format_1.longDate)(p.request.date))))))) : null,
+        react_1.default.createElement(react_native_1.View, { style: { paddingTop: 24, paddingHorizontal: 20, flexDirection: 'row', flexWrap: 'wrap', gap: 10 } }, [['gift', 'Actividades gratis', `${activities_1.ACTIVITIES.length} ideas`, '/actividades', '#FECC06', '#11142D'], ['route', 'Catálogo de planes', `${(0, format_1.thousands)(feedTotal_1.FEED_TOTAL.all)} posibles`, '/catalogo', '#272FDA', '#FFFFFF'], ['calendar', 'Agenda', 'Conciertos, cine y ferias', '/agenda', '#11142D', '#FFFFFF'], ['spark', 'Experiencias', `${experiences_1.EXPERIENCES.length} listas`, '/experiencias', '#C90E52', '#FFFFFF']].map(([icon, a, b, to, bg, fg]) => (react_1.default.createElement(kit_1.Tap, { key: to, onPress: () => router.push(to), label: `${(0, i18n_1.tr)(a)}: ${(0, i18n_1.tr)(b)}`, style: { flexBasis: '45%', flexGrow: 1, minWidth: 0, minHeight: 98, borderRadius: tokens_1.RADIUS.m, padding: 14, gap: 6, justifyContent: 'space-between', backgroundColor: bg } },
+            react_1.default.createElement(kit_1.Icon, { name: icon, color: fg }),
+            react_1.default.createElement(react_native_1.View, null,
+                react_1.default.createElement(kit_1.T, { kind: "label", color: fg, style: { fontFamily: tokens_1.FONT.strong } }, a),
+                react_1.default.createElement(kit_1.T, { kind: "small", color: fg }, b)))))),
         react_1.default.createElement(react_native_1.View, { style: { paddingTop: 30, paddingHorizontal: 20, gap: 18 } },
             react_1.default.createElement(react_native_1.View, { style: { paddingRight: 44 } },
                 react_1.default.createElement(deco_1.Title, { brush: t.sun, spark: true }, "\u00BFQu\u00E9 se te antoja hoy?")),
@@ -22243,6 +23106,7 @@ function Home() {
                 react_1.default.createElement(deco_1.Sway, { deg: 3, ms: 2200 + l.length * 90 },
                     react_1.default.createElement(deco_1.Sticker, { id: art, size: 92 })),
                 react_1.default.createElement(kit_1.T, { kind: "label", center: true, color: "#11142D", style: { fontFamily: tokens_1.FONT.strong, paddingHorizontal: 4 } }, l)))))),
+        react_1.default.createElement(Row, { title: "Hazlo sin gastar", more: () => router.push('/actividades') }, ideas.map((a) => react_1.default.createElement(Activities_1.ActivityCard, { key: a.id, a: a }))),
         react_1.default.createElement(Row, { title: "Experiencias listas", more: () => router.push('/experiencias') }, [...exp].sort((a, b) => Number((0, photo_1.hasShot)(b.x.cover)) - Number((0, photo_1.hasShot)(a.x.cover))).slice(0, 10).map((x) => react_1.default.createElement(Experiences_1.ExperienceCard, { key: x.x.id, item: x }))),
         react_1.default.createElement(Row, { title: mine.length ? 'Por lo que escuchas' : 'Conciertos, teatro y más', more: () => router.push('/agenda') }, shows.map((x) => react_1.default.createElement(events_2.EventCard, { key: x.e.id, e: x.e, date: x.date, onPress: () => setEv(x.e.id) }))),
         react_1.default.createElement(Row, { title: `Imperdibles en ${catalog_1.ZONES[r.zone].name}` }, near.slice(0, 14).map((p) => react_1.default.createElement(places_1.PlaceCard, { key: p.id, place: p, onPress: () => setPlace(p.id) }))),
@@ -22278,6 +23142,13 @@ function Row({ title, children, more }) {
                 react_1.default.createElement(kit_1.T, { kind: "label", color: t.primary }, "Ver todo")) : null),
         react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { paddingHorizontal: 20, gap: 14, paddingBottom: 4 } }, children)));
 }
+
+},
+"apps/mobile/src/core/feedTotal.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.FEED_TOTAL = void 0;
+/** Generado por tools/count-plans.ts: planes válidos de 2 o 3 lugares para un sábado (2027-01-16), sin inventar ninguno. */
+exports.FEED_TOTAL = { all: 18539, free: 1284, date: '2027-01-16' };
 
 },
 "apps/mobile/src/ui/hero.js":(module,exports,require)=>{"use strict";
@@ -22535,6 +23406,158 @@ function Experiences() {
                 Object.keys(experiences_1.THEMES_X).map((k) => react_1.default.createElement(kit_1.Pill, { key: k, title: experiences_1.THEMES_X[k], on: th === k, onPress: () => setTh(k) }))),
             react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, gap: 18 } }, list.map((i) => react_1.default.createElement(ExperienceCard, { key: i.x.id, item: i, wide: true }))),
             react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub, style: { paddingHorizontal: 20 } }, "Selecci\u00F3n propia de Qu\u00E9 plan?, sin patrocinio. El costo suma entradas y consumos de referencia; los traslados se agregan al abrir el plan."))));
+}
+
+},
+"apps/mobile/src/screens/Activities.js":(module,exports,require)=>{"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ActivityCard = ActivityCard;
+exports.Activities = Activities;
+exports.ActivityDetail = ActivityDetail;
+const expo_router_1 = require("expo-router");
+const react_1 = __importStar(require("react"));
+const react_native_1 = require("react-native");
+const react_native_safe_area_context_1 = require("react-native-safe-area-context");
+const activities_1 = require("apps/mobile/src/core/activities.js");
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const details_1 = require("apps/mobile/src/core/details.js");
+const format_1 = require("apps/mobile/src/core/format.js");
+const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const store_1 = require("apps/mobile/src/state/store.js");
+const deco_1 = require("apps/mobile/src/ui/deco.js");
+const GetThere_1 = require("apps/mobile/src/ui/GetThere.js");
+const kit_1 = require("apps/mobile/src/ui/kit.js");
+const LogoShow_1 = require("apps/mobile/src/ui/LogoShow.js");
+const photo_1 = require("apps/mobile/src/ui/photo.js");
+const places_1 = require("apps/mobile/src/ui/places.js");
+const picOf = (a) => ((0, photo_1.hasShot)(a.placeId) ? a.placeId : `amb:${a.kind.cover}`);
+function ActivityCard({ a, wide }) {
+    const { t, request } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), p = (0, catalog_1.placeById)(a.placeId), day = (0, react_1.useMemo)(() => (0, activities_1.dayFor)(a, request.date), [a, request.date]);
+    return (react_1.default.createElement(kit_1.Tap, { onPress: () => router.push(`/actividad/${a.id}`), label: (0, i18n_1.tr)(a.title), style: { ...(wide ? {} : { width: 236 }), borderRadius: tokens_1.RADIUS.l, overflow: 'hidden', ...(0, kit_1.card)(t) } },
+        react_1.default.createElement(react_native_1.View, { style: { height: wide ? 176 : 150, justifyContent: 'space-between', backgroundColor: '#0B0D1C' } },
+            react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } },
+                react_1.default.createElement(photo_1.Pic, { id: picOf(a) })),
+            react_1.default.createElement(photo_1.Illus, { id: picOf(a), short: true, style: { right: 10, top: 10 } }),
+            react_1.default.createElement(react_native_1.View, { style: { alignSelf: 'flex-start', margin: 12, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: a.free ? '#FECC06' : '#FFFFFF' } },
+                react_1.default.createElement(kit_1.T, { kind: "small", color: "#11142D", style: { fontFamily: tokens_1.FONT.strong } }, a.free ? 'Gratis' : (0, places_1.priceText)(p, request.foreign)))),
+        react_1.default.createElement(react_native_1.View, { style: { padding: 16, gap: 4 } },
+            react_1.default.createElement(kit_1.T, { kind: "small", color: t.primary, style: { fontFamily: tokens_1.FONT.strong } }, a.kind.name[0]),
+            react_1.default.createElement(kit_1.T, { kind: "head", lines: 2 }, a.title),
+            react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.sub, lines: 1 }, `${(0, i18n_1.tr)(catalog_1.ZONES[p.zone].name)}${day ? `, ${(0, format_1.capital)((0, format_1.longDate)(day.date))}, ${(0, format_1.clock)(day.start)}` : ''}`))));
+}
+/** Ideas para hacer, no solo lugares para ver: picnic, baile, dibujo, cine al aire libre. */
+function Activities() {
+    const { t } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)(), ask = (0, expo_router_1.useLocalSearchParams)();
+    const [kind, setKind] = (0, react_1.useState)(ask.tipo ?? null), [zone, setZone] = (0, react_1.useState)(null), [more, setMore] = (0, react_1.useState)(16);
+    // Sin filtro se alternan los tipos para que la primera pantalla muestre variedad.
+    const all = (0, react_1.useMemo)(() => [...activities_1.ACTIVITIES].sort((a, b) => a.kind.places.indexOf(a.placeId) - b.kind.places.indexOf(b.placeId)), []);
+    const list = all.filter((a) => (!kind || a.kind.id === kind) && (!zone || (0, catalog_1.placeById)(a.placeId).zone === zone)), pick = (f) => { f(); setMore(16); };
+    return (react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg } },
+        react_1.default.createElement(kit_1.Header, { title: "Actividades gratis", onBack: () => router.back() }),
+        react_1.default.createElement(react_native_1.ScrollView, { style: { flex: 1 }, contentContainerStyle: { paddingBottom: 32 + inset.bottom, gap: 16 } },
+            react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, gap: 4 } },
+                react_1.default.createElement(deco_1.Title, null, "Planes sin gastar"),
+                react_1.default.createElement(kit_1.T, { color: t.sub }, "Cada idea trae el paso a paso, qu\u00E9 llevar y el lugar donde sale bien.")),
+            react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { paddingHorizontal: 20, gap: 8 } },
+                react_1.default.createElement(kit_1.Pill, { title: "Todo", on: !kind, onPress: () => pick(() => setKind(null)) }),
+                activities_1.KINDS.map((k) => react_1.default.createElement(kit_1.Pill, { key: k.id, title: k.name[0], on: kind === k.id, onPress: () => pick(() => setKind(k.id)) }))),
+            react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { paddingHorizontal: 20, gap: 8 } },
+                react_1.default.createElement(kit_1.Pill, { title: "Toda la ciudad", on: !zone, onPress: () => pick(() => setZone(null)) }),
+                Object.keys(catalog_1.ZONES).filter((z) => activities_1.ACTIVITIES.some((a) => (0, catalog_1.placeById)(a.placeId).zone === z)).map((z) => react_1.default.createElement(kit_1.Pill, { key: z, title: catalog_1.ZONES[z].name, on: zone === z, onPress: () => pick(() => setZone(z)) }))),
+            react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, gap: 16 } },
+                list.slice(0, more).map((a) => react_1.default.createElement(ActivityCard, { key: a.id, a: a, wide: true })),
+                list.length ? null : react_1.default.createElement(kit_1.T, { color: t.sub }, "Todav\u00EDa no tenemos esa idea en esa zona. Prueba con toda la ciudad."),
+                list.length > more ? react_1.default.createElement(kit_1.Btn, { title: "Ver m\u00E1s ideas", tone: "quiet", onPress: () => setMore(more + 16) }) : null))));
+}
+function ActivityDetail() {
+    const { t, request, putPlan } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), { id } = (0, expo_router_1.useLocalSearchParams)(), a = (0, activities_1.activityById)(id ?? ''), [see, setSee] = (0, react_1.useState)(null), [got, setGot] = (0, react_1.useState)([]);
+    if (!a)
+        return react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg } },
+            react_1.default.createElement(kit_1.Header, { title: "Actividades gratis", onBack: () => router.back() }),
+            react_1.default.createElement(react_native_1.View, { style: { padding: 20 } },
+                react_1.default.createElement(kit_1.T, null, "Esa idea ya no est\u00E1.")));
+    const p = (0, catalog_1.placeById)(a.placeId), day = (0, activities_1.dayFor)(a, request.date), others = activities_1.ACTIVITIES.filter((x) => x.kind.id === a.kind.id && x.id !== a.id).slice(0, 8);
+    const go = () => { const plan = (0, activities_1.planActivity)(a, request); if (plan)
+        (0, LogoShow_1.curtain)(() => { putPlan(plan); router.push(`/plan/${plan.id}`); }, 'Trazando tus planes'); };
+    return (react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg } },
+        react_1.default.createElement(kit_1.Header, { title: a.kind.name[0], onBack: () => router.back() }),
+        react_1.default.createElement(react_native_1.ScrollView, { style: { flex: 1 }, contentContainerStyle: { paddingBottom: 28 } },
+            react_1.default.createElement(react_native_1.View, { style: { height: 250, marginHorizontal: 16, borderRadius: tokens_1.RADIUS.l, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: '#0B0D1C' } },
+                react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } },
+                    react_1.default.createElement(photo_1.Pic, { id: picOf(a) })),
+                react_1.default.createElement(photo_1.Shade, { to: 0.9 }),
+                react_1.default.createElement(photo_1.Illus, { id: picOf(a) }),
+                react_1.default.createElement(react_native_1.View, { style: { padding: 18 } },
+                    react_1.default.createElement(deco_1.Title, { kind: "title", size: 29, color: "#FFFFFF" }, a.title))),
+            react_1.default.createElement(react_native_1.View, { style: { padding: 20, gap: 26 } },
+                react_1.default.createElement(react_native_1.View, { style: { gap: 10 } },
+                    react_1.default.createElement(kit_1.T, { style: { fontSize: 17 } }, a.kind.text[0]),
+                    react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } }, [a.free ? 'Gratis' : (0, places_1.priceText)(p, request.foreign), (0, format_1.span)(a.kind.mins), ...(day ? [`${(0, format_1.capital)((0, format_1.longDate)(day.date))}, ${(0, format_1.clock)(day.start)}`] : [])].map((x) => react_1.default.createElement(react_native_1.View, { key: x, style: { borderRadius: 10, backgroundColor: t.sun, paddingHorizontal: 11, paddingVertical: 6 } },
+                        react_1.default.createElement(kit_1.T, { kind: "small", color: t.onSun, style: { fontFamily: tokens_1.FONT.strong } }, x))))),
+                react_1.default.createElement(react_native_1.View, { style: { gap: 14 } },
+                    react_1.default.createElement(deco_1.Title, { kind: "title", spark: true }, "Paso a paso"),
+                    a.kind.steps.map((s, i) => react_1.default.createElement(react_native_1.View, { key: s[0], style: { flexDirection: 'row', gap: 14 } },
+                        react_1.default.createElement(react_native_1.View, { style: { width: 34, height: 34, borderRadius: 17, backgroundColor: i % 2 ? t.route : t.primary, alignItems: 'center', justifyContent: 'center' } },
+                            react_1.default.createElement(kit_1.T, { kind: "label", raw: true, color: i % 2 ? (t.dark ? '#0B0D1C' : '#FFFFFF') : t.onPrimary, style: { fontFamily: tokens_1.FONT.strong } }, String(i + 1))),
+                        react_1.default.createElement(kit_1.T, { style: { flex: 1, paddingTop: 4 } }, s[0])))),
+                react_1.default.createElement(react_native_1.View, { style: { gap: 10 } },
+                    react_1.default.createElement(deco_1.Title, { kind: "title" }, "Qu\u00E9 llevar"),
+                    react_1.default.createElement(react_native_1.View, { style: [(0, kit_1.card)(t), { overflow: 'hidden' }] }, a.kind.bring.map((b, i) => {
+                        const on = got.includes(i);
+                        return (react_1.default.createElement(kit_1.Tap, { key: b[0], role: "checkbox", selected: on, label: b[0], onPress: () => setGot(on ? got.filter((x) => x !== i) : [...got, i]), style: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 16, borderBottomWidth: i < a.kind.bring.length - 1 ? 1 : 0, borderColor: t.line } },
+                            react_1.default.createElement(react_native_1.View, { style: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: on ? t.primary : t.sub, backgroundColor: on ? t.primary : 'transparent', alignItems: 'center', justifyContent: 'center' } }, on ? react_1.default.createElement(kit_1.Icon, { name: "check", size: 15, color: t.onPrimary }) : null),
+                            react_1.default.createElement(kit_1.T, { style: { flex: 1 } }, b[0])));
+                    }))),
+                react_1.default.createElement(react_native_1.View, { style: { gap: 10 } },
+                    react_1.default.createElement(deco_1.Title, { kind: "title" }, "El lugar"),
+                    react_1.default.createElement(kit_1.T, { kind: "head" }, p.name),
+                    react_1.default.createElement(kit_1.T, null, p.blurb),
+                    (0, details_1.detailOf)(p.id) ? react_1.default.createElement(kit_1.T, { color: t.sub }, (0, details_1.detailOf)(p.id)) : null,
+                    react_1.default.createElement(kit_1.Tap, { onPress: () => setSee(p.id), label: "Ver horario, mapa y opiniones", style: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 } },
+                        react_1.default.createElement(kit_1.T, { kind: "label", color: t.primary, style: { fontFamily: tokens_1.FONT.strong } }, "Ver horario, mapa y opiniones"),
+                        react_1.default.createElement(kit_1.Icon, { name: "next", size: 17, color: t.primary })),
+                    react_1.default.createElement(GetThere_1.GetThere, { place: p, ...(day ? { arrive: day.start } : {}) }))),
+            others.length ? react_1.default.createElement(react_native_1.View, { style: { gap: 12 } },
+                react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20 } },
+                    react_1.default.createElement(deco_1.Title, { kind: "title" }, "Tambi\u00E9n puedes ir a")),
+                react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { paddingHorizontal: 20, gap: 12 } }, others.map((x) => react_1.default.createElement(ActivityCard, { key: x.id, a: x })))) : null),
+        react_1.default.createElement(react_native_1.View, { style: { padding: 12, paddingBottom: 18, paddingHorizontal: 20, borderTopWidth: 1, borderColor: t.line, backgroundColor: t.card } },
+            react_1.default.createElement(kit_1.Btn, { title: a.free ? 'Armar plan gratis aquí' : 'Armar plan aquí', after: "arrow", disabled: !day, onPress: go })),
+        react_1.default.createElement(places_1.PlaceSheet, { id: see, onClose: () => setSee(null) })));
 }
 
 },
@@ -23021,8 +24044,10 @@ function Explore() {
         react_1.default.createElement(react_native_1.View, { pointerEvents: "none", style: { position: 'absolute', right: -70, top: -34 } },
             react_1.default.createElement(deco_1.Cut, { id: "bugambilia", w: 190, h: 119, style: { transform: [{ scaleX: -1 }] } })),
         react_1.default.createElement(react_native_1.View, { style: { paddingTop: inset.top + 20, paddingBottom: 12, gap: 12 } },
-            react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20 } },
-                react_1.default.createElement(deco_1.Title, { size: 40 }, zone ? catalog_1.ZONES[zone].name : 'Por la ciudad')),
+            react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 10 } },
+                react_1.default.createElement(react_native_1.View, { style: { flex: 1, minWidth: 0 } },
+                    react_1.default.createElement(deco_1.Title, { size: 38 }, zone ? catalog_1.ZONES[zone].name : 'Por la ciudad')),
+                react_1.default.createElement(kit_1.MenuBtn, null)),
             react_1.default.createElement(react_native_1.View, { style: { marginHorizontal: 20, height: 52, borderRadius: tokens_1.RADIUS.m, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 10 } },
                 react_1.default.createElement(kit_1.Icon, { name: "search", color: t.ink, size: 22 }),
                 react_1.default.createElement(react_native_1.TextInput, { value: q, onChangeText: setQ, accessibilityLabel: (0, i18n_1.tr)('Buscar lugares'), placeholder: (0, i18n_1.tr)('Museo, churros, mirador'), placeholderTextColor: t.sub, style: { flex: 1, minWidth: 0, height: 48, fontFamily: tokens_1.FONT.body, fontSize: 16, color: t.ink } }))),
@@ -23056,7 +24081,7 @@ function Explore() {
                 list.length ? (map ? null : [...list.slice(0, more).map((p) => react_1.default.createElement(places_1.PlaceCard, { key: p.id, place: p, wide: true, onPress: () => setId(p.id) })), list.length > more ? react_1.default.createElement(kit_1.Btn, { key: "mas", title: "Ver m\u00E1s lugares", tone: "quiet", onPress: () => setMore(more + 24) }) : null]) : react_1.default.createElement(react_native_1.View, { style: { paddingVertical: 24, gap: 4 } },
                     react_1.default.createElement(kit_1.T, { kind: "head" }, "Nada con esos filtros"),
                     react_1.default.createElement(kit_1.T, { color: t.sub }, only === 'abierto' ? 'A esta hora casi todo está cerrado. Quita «Abierto ahora» para planear más tarde.' : 'Quita un filtro o busca en toda la ciudad.')))),
-        react_1.default.createElement(react_native_1.View, { pointerEvents: "box-none", style: { position: 'absolute', left: 0, right: 0, bottom: Math.max(12, inset.bottom) + 92, alignItems: 'center' } },
+        react_1.default.createElement(react_native_1.View, { pointerEvents: "box-none", style: { position: 'absolute', left: 0, right: 0, bottom: 14, alignItems: 'center' } },
             react_1.default.createElement(kit_1.Tap, { onPress: () => setMap(!map), label: map ? 'Ver lista' : 'Ver mapa', style: { flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 48, paddingHorizontal: 22, borderRadius: tokens_1.RADIUS.pill, backgroundColor: t.primary, boxShadow: '0px 8px 20px rgba(17,20,45,0.3)' } },
                 react_1.default.createElement(kit_1.Icon, { name: map ? 'list' : 'map', size: 21, color: t.onPrimary }),
                 react_1.default.createElement(kit_1.T, { kind: "label", color: t.onPrimary, style: { fontFamily: tokens_1.FONT.strong } }, map ? 'Ver lista' : 'Ver mapa'))),
@@ -23198,8 +24223,10 @@ const engine_1 = require("apps/mobile/src/core/engine.js");
 const format_1 = require("apps/mobile/src/core/format.js");
 const tools_1 = require("apps/mobile/src/core/tools.js");
 const links_1 = require("apps/mobile/src/core/links.js");
+const details_1 = require("apps/mobile/src/core/details.js");
 const i18n_1 = require("apps/mobile/src/core/i18n.js");
 const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const notice_1 = require("apps/mobile/src/state/notice.js");
 const store_1 = require("apps/mobile/src/state/store.js");
 const kit_1 = require("apps/mobile/src/ui/kit.js");
 const photo_1 = require("apps/mobile/src/ui/photo.js");
@@ -23238,13 +24265,15 @@ function PlanDetail() {
     const outdoor = plan.stops.some((s) => !s.locked && (0, catalog_1.placeById)(s.placeId).outdoor);
     return (react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg } },
         react_1.default.createElement(react_native_1.ScrollView, { style: { flex: 1 }, contentContainerStyle: { paddingBottom: 24 } },
-            react_1.default.createElement(react_native_1.View, { style: { height: Math.min(440, win.height * 0.52), backgroundColor: '#0B0D1C', justifyContent: 'space-between' } },
+            react_1.default.createElement(react_native_1.View, { style: { minHeight: Math.min(440, win.height * 0.52), backgroundColor: '#0B0D1C', justifyContent: 'space-between' } },
                 react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } },
                     react_1.default.createElement(photo_1.Pic, { id: (0, Home_1.coverOf)(plan) })),
                 react_1.default.createElement(photo_1.Shade, { top: true, to: 0.92 }),
                 react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: inset.top + 8, paddingHorizontal: 16 } },
                     react_1.default.createElement(Round, { icon: "back", label: "Volver", onPress: () => router.back() }),
-                    react_1.default.createElement(Round, { icon: "share", label: "Compartir plan", onPress: () => void share() })),
+                    react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 10 } },
+                        react_1.default.createElement(Round, { icon: "share", label: "Compartir plan", onPress: () => void share() }),
+                        react_1.default.createElement(Round, { icon: "menu", label: "Abrir men\u00FA", onPress: notice_1.openMenu }))),
                 react_1.default.createElement(photo_1.Illus, { id: (0, Home_1.coverOf)(plan), style: { right: 16, top: inset.top + 64 } }),
                 react_1.default.createElement(react_native_1.View, { style: { padding: 20, paddingBottom: 44, gap: 4 } },
                     react_1.default.createElement(deco_1.Drop, { i: 1, spin: -20 },
@@ -23279,7 +24308,7 @@ function PlanDetail() {
                                         react_1.default.createElement(deco_1.Hour, { text: (0, format_1.hours)(s.start, s.end) }))),
                                 react_1.default.createElement(react_native_1.View, { style: { padding: 16, gap: 4 } },
                                     react_1.default.createElement(kit_1.T, { kind: "head" }, p.name),
-                                    react_1.default.createElement(kit_1.T, { color: t.sub }, p.blurb),
+                                    react_1.default.createElement(kit_1.T, { color: t.sub }, (0, details_1.detailOf)(p.id) ?? p.blurb),
                                     react_1.default.createElement(kit_1.T, { kind: "small", style: { paddingTop: 2 } }, cost ? `${p.priceKind === 'confirmar' ? 'Aprox. ' : ''}${(0, format_1.money)(cost)} para ${r.people === 1 ? 'ti' : r.people}` : !p.price && !(0, engine_1.isFree)(p) ? 'Boleto aparte: precio por confirmar' : p.event ? 'Entrada libre' : p.price ? (p.freeDays ? 'Ese día la entrada es gratis' : 'Gratis en domingo para nacionales') : 'Entrada libre'))),
                             react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', borderTopWidth: 1, borderColor: t.line } },
                                 react_1.default.createElement(Act, { icon: "swap", label: `Cambiar ${p.name}`, disabled: s.locked, onPress: () => setEdit({ i, mode: 'cambiar' }), main: true }),
@@ -23314,9 +24343,9 @@ function PlanDetail() {
                     react_1.default.createElement(kit_1.Icon, { name: i, color: t.primary }),
                     react_1.default.createElement(kit_1.T, { kind: "label" }, l)))),
                 react_1.default.createElement(kit_1.DemoNote, null))),
-        react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 10, padding: 12, paddingHorizontal: 20, paddingBottom: 12 + inset.bottom, borderTopWidth: 1, borderColor: t.line, backgroundColor: t.card } },
-            react_1.default.createElement(kit_1.Btn, { title: saved ? 'Guardado' : 'Guardar plan', icon: saved ? 'check' : 'heart', tone: saved ? 'quiet' : 'primary', style: { flex: 1 }, onPress: () => { toggleSaved(plan); setNote(saved ? 'Lo quitamos de Mis planes.' : 'Lo guardamos en Mis planes, en este teléfono.'); } }),
-            react_1.default.createElement(kit_1.Btn, { title: "Ir", icon: "route", tone: "sun", onPress: () => (0, kit_1.open)((0, links_1.routeUrl)(plan)) })),
+        react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 10, padding: 12, paddingHorizontal: 20, paddingBottom: 18 + inset.bottom, borderTopWidth: 1, borderColor: t.line, backgroundColor: t.card } },
+            react_1.default.createElement(kit_1.Btn, { title: saved ? 'Guardado' : 'Guardar plan', icon: saved ? 'check' : 'heart', tone: saved ? 'quiet' : 'primary', style: { flex: 1, paddingHorizontal: 8 }, onPress: () => { toggleSaved(plan); } }),
+            react_1.default.createElement(kit_1.Btn, { title: "Ir", icon: "route", tone: "sun", style: { paddingHorizontal: 18 }, onPress: () => (0, kit_1.open)((0, links_1.routeUrl)(plan)) })),
         react_1.default.createElement(kit_1.Sheet, { open: pick, onClose: () => setPick(false), title: "\u00BFQu\u00E9 parada cambiamos?" }, plan.stops.map((s, i) => react_1.default.createElement(kit_1.Btn, { key: s.placeId, tone: "quiet", title: `${i + 1}. ${(0, catalog_1.placeById)(s.placeId).name}`, onPress: () => { setPick(false); setEdit({ i, mode: 'cambiar' }); } }))),
         react_1.default.createElement(kit_1.Sheet, { open: !!edit, onClose: () => setEdit(null), title: edit?.mode === 'agregar' ? 'Agregar al final' : 'Cambiar por' },
             react_1.default.createElement(kit_1.T, { color: t.sub }, edit?.mode === 'agregar' ? 'Recalculamos horarios, traslados y total.' : 'El resto del plan se queda igual.'),
@@ -23440,6 +24469,9 @@ function PlanCard({ plan, onPress, onEdit }) {
 function Results() {
     const { t, result, request: r, understood, generate, putPlan, taste } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)();
     const [ev, setEv] = (0, react_1.useState)(null), today = (0, events_1.eventsOn)(r.date, taste).slice(0, 6);
+    // Si se llega directo por enlace o al recargar, los planes se trazan aquí.
+    (0, react_1.useEffect)(() => { if (!result.plans.length && !result.reasons.length)
+        generate(); }, []);
     const open = (p) => { putPlan(p); router.push(`/plan/${p.id}`); };
     const shifted = result.plans[0] && result.plans[0].start !== r.start ? result.plans[0].start : null;
     const missing = r.interests.filter((c) => !catalog_1.LIVE_CATEGORIES.includes(c) || !result.plans.some((p) => p.stops.some((s) => (0, engine_1.hasCat)((0, catalog_1.placeById)(s.placeId), c))));
@@ -23521,6 +24553,7 @@ const kit_1 = require("apps/mobile/src/ui/kit.js");
 const photo_1 = require("apps/mobile/src/ui/photo.js");
 const places_1 = require("apps/mobile/src/ui/places.js");
 const TabBar_1 = require("apps/mobile/src/ui/TabBar.js");
+const Catalog_1 = require("apps/mobile/src/screens/Catalog.js");
 const Home_1 = require("apps/mobile/src/screens/Home.js");
 const PlanDetail_1 = require("apps/mobile/src/screens/PlanDetail.js");
 /** El plan guardado como boleto. El código de barras es un adorno: no sirve para entrar a ningún lugar. */
@@ -23566,11 +24599,12 @@ function Trail({ plan, onPick }) {
         })));
 }
 function Plans() {
-    const { t, saved, favs } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)(), W = Math.min((0, react_native_1.useWindowDimensions)().width, 480), [id, setId] = (0, react_1.useState)(null), [tab, setTab] = (0, react_1.useState)('proximos');
+    const { t, saved, favs } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)(), W = Math.min((0, react_native_1.useWindowDimensions)().width, 480), [id, setId] = (0, react_1.useState)(null), [tab, setTab] = (0, react_1.useState)((0, expo_router_1.useLocalSearchParams)().tab === 'favoritos' ? 'favoritos' : 'todos');
     const today = (0, engine_1.dateFor)('hoy'), next = saved.filter((p) => p.request.date >= today).sort((a, b) => a.request.date.localeCompare(b.request.date)), past = saved.filter((p) => p.request.date < today), first = next[0];
     const open = (p) => router.push(`/plan/${p.id}`);
-    const Tabs = [['proximos', 'Próximos', next.length], ['pasados', 'Pasados', past.length], ['favoritos', 'Favoritos', favs.length]].map(([k, l, n]) => (react_1.default.createElement(kit_1.Tap, { key: k, role: "tab", selected: tab === k, label: `${l}: ${n}`, onPress: () => setTab(k), style: { flex: 1, minHeight: 46, borderRadius: tokens_1.RADIUS.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === k ? t.primary : t.card } },
-        react_1.default.createElement(kit_1.T, { kind: "label", lines: 1, color: tab === k ? t.onPrimary : t.ink, style: { fontFamily: tokens_1.FONT.strong, fontSize: 15 } }, l))));
+    const Tabs = [['todos', 'Todos', saved.length], ['proximos', 'Próximos', next.length], ['pasados', 'Pasados', past.length], ['favoritos', 'Favoritos', favs.length]].map(([k, l, n]) => (react_1.default.createElement(kit_1.Tap, { key: k, role: "tab", selected: tab === k, label: `${l}: ${n}`, onPress: () => setTab(k), style: { minHeight: 46, paddingHorizontal: 17, flexDirection: 'row', gap: 7, borderRadius: tokens_1.RADIUS.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === k ? t.primary : t.card } },
+        react_1.default.createElement(kit_1.T, { kind: "label", lines: 1, color: tab === k ? t.onPrimary : t.ink, style: { fontFamily: tokens_1.FONT.strong, fontSize: 15 } }, l),
+        react_1.default.createElement(kit_1.T, { kind: "label", raw: true, color: tab === k ? t.onPrimary : t.sub, style: { fontSize: 15 } }, String(n)))));
     const Empty = ({ text, btn, go }) => (react_1.default.createElement(react_native_1.View, { style: { gap: 22, paddingHorizontal: 20 } },
         react_1.default.createElement(react_native_1.View, { style: { height: W * 0.62 } },
             react_1.default.createElement(deco_1.Drop, { i: 1, spin: -16, style: { position: 'absolute', left: W * 0.02, top: 20 } },
@@ -23583,8 +24617,15 @@ function Plans() {
         react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20 } },
             react_1.default.createElement(kit_1.Icon, { name: "calendar", size: 38, color: t.route }),
             react_1.default.createElement(react_native_1.View, { style: { flex: 1 } },
-                react_1.default.createElement(deco_1.Title, { spark: true }, "Mis planes"))),
-        react_1.default.createElement(react_native_1.View, { accessibilityRole: "tablist", style: { flexDirection: 'row', gap: 6, marginHorizontal: 20 } }, Tabs),
+                react_1.default.createElement(deco_1.Title, { spark: true }, "Mis planes")),
+            react_1.default.createElement(kit_1.MenuBtn, null)),
+        react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { gap: 8, paddingHorizontal: 20 } }, Tabs),
+        saved.length || favs.length ? react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub, style: { paddingHorizontal: 20, marginTop: -8 } }, "Se guardan en este tel\u00E9fono y navegador. Si borras los datos del navegador, se pierden.") : null,
+        tab === 'todos' ? saved.length ? react_1.default.createElement(react_native_1.View, { style: { gap: 18, paddingHorizontal: 20 } },
+            [...next, ...past].map((p) => react_1.default.createElement(react_native_1.View, { key: p.id, style: { gap: 6 } },
+                react_1.default.createElement(kit_1.T, { kind: "label", color: p.request.date < today ? t.sub : t.primary, style: { paddingHorizontal: 4 } }, p.request.date < today ? `Ya pasó: ${(0, format_1.longDate)(p.request.date)}` : (0, format_1.capital)((0, format_1.longDate)(p.request.date))),
+                react_1.default.createElement(Catalog_1.PlanRow, { plan: p, onPress: () => open(p) }))),
+            react_1.default.createElement(kit_1.Btn, { title: "Buscar m\u00E1s planes", tone: "quiet", icon: "plus", onPress: () => router.push('/catalogo') })) : react_1.default.createElement(Empty, { text: "Aqu\u00ED aparecen los planes que guardes, listos para el d\u00EDa de la salida.", btn: "Ver planes para guardar", go: () => router.push('/catalogo') }) : null,
         tab === 'proximos' ? first ? (react_1.default.createElement(react_1.default.Fragment, null,
             react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 16 } },
                 react_1.default.createElement(TicketCard, { plan: first, bg: t.bg, onPress: () => open(first) })),
@@ -23602,6 +24643,123 @@ function Plans() {
         tab === 'pasados' ? past.length ? react_1.default.createElement(react_native_1.View, { style: { gap: 14, paddingHorizontal: 16 } }, past.map((p) => react_1.default.createElement(TicketCard, { key: p.id, plan: p, bg: t.bg, onPress: () => open(p) }))) : react_1.default.createElement(Empty, { text: "Cuando pase la fecha de un plan guardado, se queda aqu\u00ED como recuerdo.", btn: "Ver experiencias", go: () => router.push('/experiencias') }) : null,
         tab === 'favoritos' ? favs.length ? react_1.default.createElement(react_native_1.View, { style: { gap: 24, paddingHorizontal: 20 } }, favs.map((x) => react_1.default.createElement(places_1.PlaceCard, { key: x, place: (0, catalog_1.placeById)(x), wide: true, onPress: () => setId(x) }))) : react_1.default.createElement(Empty, { text: "Toca el coraz\u00F3n de un lugar y lo guardamos aqu\u00ED.", btn: "Explorar lugares", go: () => router.navigate('/explorar') }) : null,
         react_1.default.createElement(places_1.PlaceSheet, { id: id, onClose: () => setId(null) })));
+}
+
+},
+"apps/mobile/src/screens/Catalog.js":(module,exports,require)=>{"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.PlanRow = PlanRow;
+exports.Catalog = Catalog;
+const expo_router_1 = require("expo-router");
+const react_1 = __importStar(require("react"));
+const react_native_1 = require("react-native");
+const react_native_safe_area_context_1 = require("react-native-safe-area-context");
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const engine_1 = require("apps/mobile/src/core/engine.js");
+const feed_1 = require("apps/mobile/src/core/feed.js");
+const feedTotal_1 = require("apps/mobile/src/core/feedTotal.js");
+const format_1 = require("apps/mobile/src/core/format.js");
+const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const store_1 = require("apps/mobile/src/state/store.js");
+const deco_1 = require("apps/mobile/src/ui/deco.js");
+const kit_1 = require("apps/mobile/src/ui/kit.js");
+const photo_1 = require("apps/mobile/src/ui/photo.js");
+/** Plan en tarjeta compacta: fotos, paradas, costo y guardar sin abrirlo. */
+function PlanRow({ plan, onPress }) {
+    const { t, isSaved, toggleSaved } = (0, store_1.useStore)(), on = isSaved(plan.id), each = Math.round(plan.total / plan.request.people);
+    return (react_1.default.createElement(react_native_1.View, { style: [(0, kit_1.card)(t), { overflow: 'hidden' }] },
+        react_1.default.createElement(kit_1.Tap, { onPress: onPress, label: `${(0, i18n_1.tr)(plan.title)}. ${plan.stops.map((s) => (0, catalog_1.placeById)(s.placeId).name).join(', ')}` },
+            react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 3, height: 128 } }, plan.stops.map((s) => react_1.default.createElement(react_native_1.View, { key: s.placeId, style: { flex: 1, overflow: 'hidden', backgroundColor: '#11142D' } },
+                react_1.default.createElement(photo_1.Pic, { id: s.placeId }),
+                react_1.default.createElement(photo_1.Illus, { id: s.placeId, short: true, style: { left: 5, top: 5 } })))),
+            react_1.default.createElement(react_native_1.View, { style: { padding: 16, paddingRight: 62, gap: 6 } },
+                react_1.default.createElement(kit_1.T, { kind: "head" }, plan.title),
+                plan.stops.map((s) => react_1.default.createElement(react_native_1.View, { key: s.placeId, style: { flexDirection: 'row', gap: 8 } },
+                    react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.primary, style: { width: 76, fontFamily: tokens_1.FONT.strong } }, (0, format_1.clock)(s.start)),
+                    react_1.default.createElement(kit_1.T, { kind: "small", raw: true, style: { flex: 1 }, lines: 1 }, (0, catalog_1.placeById)(s.placeId).name))),
+                react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.sub }, `${(0, i18n_1.tr)(catalog_1.ZONES[plan.request.zone].name)}, ${(0, format_1.span)(plan.end - plan.start)}, ${plan.activityCost ? `${(0, format_1.money)(each)} ${(0, i18n_1.tr)('por persona')}` : plan.travelCost ? `${(0, i18n_1.tr)('entradas gratis')}, ${(0, i18n_1.tr)('traslado')} ${(0, format_1.money)(each)}` : (0, i18n_1.tr)('Gratis')}`))),
+        react_1.default.createElement(kit_1.Tap, { onPress: () => toggleSaved(plan), selected: on, label: on ? 'Quitar de mis planes' : 'Guardar plan', style: { position: 'absolute', right: 12, top: 140, width: 46, height: 46, borderRadius: 23, backgroundColor: on ? t.route : t.bg, alignItems: 'center', justifyContent: 'center' } },
+            react_1.default.createElement(kit_1.Icon, { name: "save", color: on ? '#FFFFFF' : t.ink, fill: on ? '#FFFFFF' : 'none', size: 22 }))));
+}
+const WITH = [['ninos', 'Con niñas y niños'], ['mascotas', 'Con mascota'], ['pareja', 'En pareja'], ['amigos', 'Con amigos'], ['solo', 'Por mi cuenta']];
+let kept = null;
+/** Todas las combinaciones posibles, página por página. */
+function Catalog() {
+    const { t, request: r, putPlan } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)(), ask = (0, expo_router_1.useLocalSearchParams)();
+    const k0 = (0, react_1.useRef)(ask.precio ? null : kept).current, first = (0, react_1.useRef)(true);
+    const [when, setWhen] = (0, react_1.useState)(k0?.when ?? 'finde'), [price, setPrice] = (0, react_1.useState)(ask.precio && ask.precio in feed_1.PRICES ? ask.precio : k0?.price ?? null), [moment, setMoment] = (0, react_1.useState)(k0?.moment ?? null), [zone, setZone] = (0, react_1.useState)(k0?.zone ?? null), [who, setWho] = (0, react_1.useState)(k0?.who ?? null);
+    const [list, setList] = (0, react_1.useState)(k0?.list ?? []), [end, setEnd] = (0, react_1.useState)(k0?.end ?? false), seen = (0, react_1.useRef)(k0?.seen ?? new Set()), page = (0, react_1.useRef)(k0?.page ?? 0), seed = (0, react_1.useRef)(k0?.seed ?? Date.now() % 1e9), date = (0, engine_1.dateFor)(when);
+    const load = (fresh) => {
+        if (fresh) {
+            seen.current = new Set();
+            page.current = 0;
+        }
+        const f = { date, moment, price, zone, company: who }, got = (0, feed_1.feed)(f, r, 10, seen.current, seed.current + page.current++ * 7919);
+        setList((l) => (fresh ? got : [...l, ...got]));
+        setEnd(got.length < 4);
+    };
+    (0, react_1.useEffect)(() => { const back = first.current && !!k0?.list.length && k0.list[0].request.date === date; first.current = false; if (!back)
+        load(true); }, [when, price, moment, zone, who]);
+    (0, react_1.useEffect)(() => { kept = { when, price, moment, zone, who, list, end, seen: seen.current, page: page.current, seed: seed.current }; });
+    const line = (kids) => react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { paddingHorizontal: 20, gap: 8 } }, kids);
+    return (react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg } },
+        react_1.default.createElement(kit_1.Header, { title: "Cat\u00E1logo de planes", onBack: () => router.back() }),
+        react_1.default.createElement(react_native_1.ScrollView, { style: { flex: 1 }, contentContainerStyle: { paddingBottom: 32 + inset.bottom, gap: 12 } },
+            react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, gap: 4 } },
+                react_1.default.createElement(deco_1.Title, null, `${(0, format_1.thousands)(feedTotal_1.FEED_TOTAL.all)} planes posibles`),
+                react_1.default.createElement(kit_1.T, { color: t.sub }, `Para un solo sábado, con lugares reales que quedan cerca y abren a esa hora. ${(0, format_1.thousands)(feedTotal_1.FEED_TOTAL.free)} tienen entradas gratis.`)),
+            line(react_1.default.createElement(react_1.default.Fragment, null, [['hoy', 'Hoy'], ['manana', 'Mañana'], ['finde', 'Sábado']].map(([w, l]) => react_1.default.createElement(kit_1.Pill, { key: w, title: l, on: when === w, onPress: () => setWhen(w) })))),
+            line(react_1.default.createElement(react_1.default.Fragment, null,
+                react_1.default.createElement(kit_1.Pill, { title: "Cualquier precio", on: !price, onPress: () => setPrice(null) }),
+                ['gratis', '200', '500', 'mas'].map((k) => react_1.default.createElement(kit_1.Pill, { key: k, title: feed_1.PRICES[k], on: price === k, onPress: () => setPrice(k) })))),
+            line(react_1.default.createElement(react_1.default.Fragment, null,
+                react_1.default.createElement(kit_1.Pill, { title: "Todo el d\u00EDa", on: !moment, onPress: () => setMoment(null) }),
+                Object.keys(feed_1.MOMENTS).map((k) => react_1.default.createElement(kit_1.Pill, { key: k, title: k === 'manana' ? 'Por la mañana' : feed_1.MOMENTS[k].label, on: moment === k, onPress: () => setMoment(k) })),
+                WITH.map(([k, l]) => react_1.default.createElement(kit_1.Pill, { key: k, role: "checkbox", title: l, on: who === k, onPress: () => setWho(who === k ? null : k) })))),
+            line(react_1.default.createElement(react_1.default.Fragment, null,
+                react_1.default.createElement(kit_1.Pill, { title: "Toda la ciudad", on: !zone, onPress: () => setZone(null) }),
+                Object.keys(catalog_1.ZONES).map((z) => react_1.default.createElement(kit_1.Pill, { key: z, title: catalog_1.ZONES[z].name, on: zone === z, onPress: () => setZone(z) })))),
+            react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, paddingTop: 6, gap: 16 } },
+                react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, (0, format_1.capital)((0, format_1.longDate)(date))),
+                list.map((p) => react_1.default.createElement(PlanRow, { key: p.id, plan: p, onPress: () => { putPlan(p); router.push(`/plan/${p.id}`); } })),
+                list.length ? null : react_1.default.createElement(react_native_1.View, { style: { gap: 4, paddingVertical: 16 } },
+                    react_1.default.createElement(kit_1.T, { kind: "head" }, "Nada con esos filtros"),
+                    react_1.default.createElement(kit_1.T, { color: t.sub }, "Quita uno o cambia de d\u00EDa: hay lugares que cierran ciertos d\u00EDas.")),
+                list.length && !end ? react_1.default.createElement(kit_1.Btn, { title: "Ver m\u00E1s planes", icon: "plus", onPress: () => load(false) }) : list.length ? react_1.default.createElement(kit_1.T, { center: true, kind: "small", color: t.sub }, "Ya viste casi todo lo que cumple esos filtros.") : null))));
 }
 
 },
@@ -23687,9 +24845,11 @@ function Profile() {
     return (react_1.default.createElement(react_native_1.ScrollView, { style: { flex: 1, backgroundColor: t.bg }, contentContainerStyle: { paddingBottom: TabBar_1.TAB_SPACE }, keyboardShouldPersistTaps: "handled" },
         react_1.default.createElement(react_native_1.View, { style: { paddingTop: inset.top + 20, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center' } },
             react_1.default.createElement(react_native_1.View, { style: { flex: 1 } },
-                react_1.default.createElement(deco_1.Title, { size: 40 }, "Mi bit\u00E1cora")),
+                react_1.default.createElement(deco_1.Title, { size: 38 }, "Mi bit\u00E1cora")),
             react_1.default.createElement(kit_1.Tap, { onPress: () => setEdit('ajustes'), label: "Ajustes", style: { width: 48, height: 48, borderRadius: 24, backgroundColor: t.card, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 4px 12px rgba(17,20,45,0.1)' } },
-                react_1.default.createElement(kit_1.Icon, { name: "gear", size: 24 }))),
+                react_1.default.createElement(kit_1.Icon, { name: "gear", size: 24 })),
+            react_1.default.createElement(react_native_1.View, { style: { width: 8 } }),
+            react_1.default.createElement(kit_1.MenuBtn, null)),
         react_1.default.createElement(react_native_1.View, { style: { height: W * 0.84, marginTop: 10, overflow: 'hidden' } },
             react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', left: 0, top: W * 0.03, width: W, height: W * 0.78 } },
                 react_1.default.createElement(react_native_svg_1.default, { width: "100%", height: "100%", viewBox: "0 0 390 300", preserveAspectRatio: "none" },
@@ -24186,6 +25346,120 @@ function Welcome() {
             react_1.default.createElement(kit_1.T, { color: "#E4E6F2", style: { paddingTop: 2 } }, "Dinos con qui\u00E9n vas, cu\u00E1nto tiempo tienes y cu\u00E1nto quieres gastar. Te armamos la salida completa: a d\u00F3nde ir, a qu\u00E9 hora, cu\u00E1nto cuesta y c\u00F3mo llegar."),
             react_1.default.createElement(kit_1.Btn, { title: onboarded ? 'Entrar' : 'Empezar', tone: "sun", after: "go", onPress: () => (0, LogoShow_1.curtain)(() => router.replace(onboarded ? '/inicio' : '/gustos')) }),
             onboarded ? null : react_1.default.createElement(kit_1.Btn, { title: "Solo quiero ver", tone: "onField", onPress: () => { finishOnboarding(); router.replace('/inicio'); } }))));
+}
+
+},
+"apps/mobile/src/ui/Menu.js":(module,exports,require)=>{"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Menu = Menu;
+exports.Notices = Notices;
+const expo_router_1 = require("expo-router");
+const react_1 = __importStar(require("react"));
+const react_native_1 = require("react-native");
+const activities_1 = require("apps/mobile/src/core/activities.js");
+const experiences_1 = require("apps/mobile/src/core/experiences.js");
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const format_1 = require("apps/mobile/src/core/format.js");
+const feedTotal_1 = require("apps/mobile/src/core/feedTotal.js");
+const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const notice_1 = require("apps/mobile/src/state/notice.js");
+const store_1 = require("apps/mobile/src/state/store.js");
+const kit_1 = require("apps/mobile/src/ui/kit.js");
+/** Todo lo que hay en la app, a un toque y con su cuenta. Se abre desde cualquier pantalla. */
+function Menu() {
+    const { t, saved, favs } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), [open, setOpen] = (0, react_1.useState)(false);
+    (0, react_1.useEffect)(() => { (0, notice_1.listenMenu)(() => setOpen(true)); return () => (0, notice_1.listenMenu)(null); }, []);
+    const go = (to, tab) => { setOpen(false); if (tab)
+        router.navigate(to);
+    else
+        router.push(to); };
+    const row = (icon, a, b, to, tab) => (react_1.default.createElement(kit_1.Tap, { key: to, onPress: () => go(to, tab), label: `${(0, i18n_1.tr)(a)}. ${(0, i18n_1.tr)(b)}`, style: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingHorizontal: 14, borderBottomWidth: 1, borderColor: t.line } },
+        react_1.default.createElement(kit_1.Icon, { name: icon, color: t.primary, size: 23 }),
+        react_1.default.createElement(react_native_1.View, { style: { flex: 1, minWidth: 0 } },
+            react_1.default.createElement(kit_1.T, { kind: "label" }, a),
+            react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub, lines: 1 }, b)),
+        react_1.default.createElement(kit_1.Icon, { name: "next", size: 18, color: t.sub })));
+    const big = (icon, n, a, to, tab, bg, fg) => (react_1.default.createElement(kit_1.Tap, { onPress: () => go(to, tab), label: `${(0, i18n_1.tr)(a)}: ${n}`, style: { flex: 1, minWidth: 0, borderRadius: tokens_1.RADIUS.m, padding: 14, gap: 6, backgroundColor: bg } },
+        react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' } },
+            react_1.default.createElement(kit_1.Icon, { name: icon, color: fg }),
+            react_1.default.createElement(kit_1.T, { kind: "title", raw: true, color: fg }, String(n))),
+        react_1.default.createElement(kit_1.T, { kind: "label", color: fg, style: { fontFamily: tokens_1.FONT.strong } }, a)));
+    const group = (title, rows) => react_1.default.createElement(react_native_1.View, { style: { gap: 8 } },
+        react_1.default.createElement(kit_1.T, { kind: "head", heading: true }, title),
+        react_1.default.createElement(react_native_1.View, { style: [(0, kit_1.card)(t), { overflow: 'hidden' }] }, rows));
+    return (react_1.default.createElement(kit_1.Sheet, { open: open, onClose: () => setOpen(false), title: "Men\u00FA" },
+        react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 10 } },
+            big('ticket', saved.length, 'Planes guardados', '/planes', true, t.primary, t.onPrimary),
+            big('heart', favs.length, 'Lugares favoritos', '/planes?tab=favoritos', false, t.sun, t.onSun)),
+        group('Encontrar qué hacer', react_1.default.createElement(react_1.default.Fragment, null,
+            row('gift', 'Actividades gratis', `${activities_1.ACTIVITIES.length} ideas con paso a paso`, '/actividades'),
+            row('route', 'Catálogo de planes', `${(0, format_1.thousands)(feedTotal_1.FEED_TOTAL.all)} combinaciones posibles`, '/catalogo'),
+            row('spark', 'Experiencias', `${experiences_1.EXPERIENCES.length} recorridos listos`, '/experiencias'),
+            row('calendar', 'Agenda', 'Conciertos, teatro, cine y ferias', '/agenda'),
+            row('compass', 'Explorar lugares', `${catalog_1.PLACES.length} lugares con horario y mapa`, '/explorar', true))),
+        group('Armar un plan', react_1.default.createElement(react_1.default.Fragment, null,
+            row('chat', 'Cuéntanos qué quieres', 'Escríbelo con tus palabras', '/cuentame'),
+            row('edit', 'Elegir día, zona y presupuesto', 'Te damos varias opciones', '/crear', true),
+            row('plus', 'Armar parada por parada', 'Tú decides cada lugar', '/armar/nuevo'),
+            row('wheel', 'Sorpréndeme', 'Un sobre con un plan dentro', '/sorpresa'))),
+        group('Lo tuyo', react_1.default.createElement(react_1.default.Fragment, null,
+            row('user', 'Perfil y ajustes', 'Idioma, colores, gustos y retrato', '/perfil', true),
+            row('list', 'Herramientas', 'Ruleta, votación, cuenta y lista', '/herramientas'),
+            row('home', 'Inicio', 'Volver a la portada', '/inicio', true)))));
+}
+/** Aviso con salida directa: «Guardado. Ver mis planes». */
+function Notices() {
+    const router = (0, expo_router_1.useRouter)(), [n, setN] = (0, react_1.useState)(null), timer = (0, react_1.useRef)(null);
+    (0, react_1.useEffect)(() => { (0, notice_1.listenNotice)((x) => { setN(x); if (timer.current)
+        clearTimeout(timer.current); timer.current = setTimeout(() => setN(null), 6000); }); return () => { (0, notice_1.listenNotice)(null); if (timer.current)
+        clearTimeout(timer.current); }; }, []);
+    // Al cambiar de pantalla el aviso ya cumplió.
+    const path = (0, expo_router_1.usePathname)();
+    (0, react_1.useEffect)(() => setN(null), [path]);
+    if (!n)
+        return null;
+    return (react_1.default.createElement(react_native_1.View, { pointerEvents: "box-none", style: { position: 'absolute', left: 12, right: 12, top: 62, zIndex: 60 } },
+        react_1.default.createElement(react_native_1.View, { accessibilityLiveRegion: "polite", style: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#11142D', borderRadius: tokens_1.RADIUS.m, paddingLeft: 16, paddingRight: 6, minHeight: 58, boxShadow: '0px 10px 26px rgba(11,13,28,0.35)' } },
+            react_1.default.createElement(kit_1.Icon, { name: "check", color: "#FECC06", size: 20 }),
+            react_1.default.createElement(kit_1.T, { kind: "label", color: "#FFFFFF", style: { flex: 1 } }, n.text),
+            n.go ? react_1.default.createElement(kit_1.Tap, { onPress: () => { const to = n.go; setN(null); router.navigate(to); }, label: n.label ?? 'Ver', style: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: tokens_1.RADIUS.pill, backgroundColor: '#FECC06' } },
+                react_1.default.createElement(kit_1.T, { kind: "label", color: "#11142D", style: { fontFamily: tokens_1.FONT.strong, fontSize: 15 } }, n.label ?? 'Ver'))
+                : react_1.default.createElement(kit_1.Tap, { onPress: () => setN(null), label: "Cerrar", style: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' } },
+                    react_1.default.createElement(kit_1.Icon, { name: "close", color: "#FFFFFF", size: 18 })))));
 }
 
 }},C={};

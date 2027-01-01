@@ -9,15 +9,18 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{height:100%;margin:0}
 body{color-scheme:light;background:#E3E5EE;display:flex;align-items:center;justify-content:center;overflow:hidden;font-family:"DM Sans",system-ui,sans-serif}
-#phone{position:relative;display:flex;flex-direction:column;width:100%;height:100vh;height:100dvh;background:#0B0D1C;overflow:hidden}
+#phone{position:relative;display:flex;flex-direction:column;width:100%;height:100vh;height:100dvh;height:var(--alto,100dvh);background:#0B0D1C;overflow:hidden}
 @media(min-width:620px){#phone{width:412px;height:min(880px,calc(100vh - 40px));border-radius:44px;box-shadow:0 0 0 10px #11142D,0 30px 60px rgba(23,35,30,.35)}}
 .v{display:flex;flex-direction:column;position:relative;flex-shrink:0;min-width:0;min-height:0;border:0 solid}
 .t{display:block;position:relative;white-space:pre-wrap;overflow-wrap:break-word;flex-shrink:0;min-width:0}.v[style*="row"]>.t{flex-shrink:1}.ti{white-space:pre-wrap}
 .tap{cursor:pointer;user-select:none;-webkit-user-select:none;transition:transform .12s,opacity .12s}.tap[aria-disabled]{cursor:default}
 .tap:focus-visible,.in:focus-visible,g:focus-visible{outline:3px solid #FD1B70;outline-offset:2px}
 .sv{min-width:0;min-height:0;-webkit-overflow-scrolling:touch}.vt{overflow:hidden auto;flex-shrink:1}.hz{overflow:auto hidden;flex-shrink:0;scrollbar-width:none}.sv::-webkit-scrollbar{display:none}.vt{scrollbar-width:none}
+.snap{scroll-snap-type:x mandatory;scroll-padding:0 24px}.snap>.v>*{scroll-snap-align:start}
 .in{border:0;outline:0;background:none;margin:0;resize:none;border-radius:0}.in::placeholder{color:var(--ph);opacity:1}.im{display:block;flex-shrink:0}
 .scr{flex:1;animation:in .26s ease-out}@keyframes in{from{opacity:.3;transform:translateX(18px)}}
 .modal{position:absolute;inset:0;z-index:50}.toast{position:absolute;left:20px;right:20px;bottom:96px;z-index:60;background:#11142D;color:#fff;padding:14px 16px;border-radius:16px;font-size:15px;line-height:1.4}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style></head><body><main id="phone"></main><script src="app.js"></script></body></html>
+</style></head><body><main id="phone"></main><script>
+// Alto visible real: en Safari la barra del navegador ya no tapa el menú.
+(()=>{const v=window.visualViewport,f=()=>{document.documentElement.style.setProperty('--alto',(v?v.height:innerHeight)+'px');scrollTo(0,0)};f();(v||window).addEventListener('resize',f);addEventListener('orientationchange',f)})()</script><script src="app.js"></script></body></html>
