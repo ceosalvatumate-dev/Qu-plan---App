@@ -20716,7 +20716,8 @@ Todo bajo techo|All indoors|Tout à l’abri
 Todo admite mascotas|Pets welcome everywhere|Animaux acceptés partout
 Todo admite niñas y niños|Kids welcome everywhere|Enfants bienvenus partout
 Cumpleaños|Birthday|Anniversaire
-Una cita|A date|Un rendez-vous
+Una cita|A date|Rendez-vous
+Celebración|Celebration|Fête
 Hay que celebrar|Let’s celebrate|Il faut fêter ça
 Despedida|Farewell|Départ
 Hay plan|There’s a plan|On sort
@@ -24886,7 +24887,7 @@ function Invite({ plan, plans, open, onClose }) {
         react_1.default.createElement(kit_1.T, { color: t.sub }, many ? 'Cada quien vota por su plan favorito y dice si va. Gana el más votado.' : 'Cada quien elige entre tu parada y otras opciones cercanas, o propone la suya. El plan se queda con lo más votado.'),
         react_1.default.createElement(react_native_1.TextInput, { value: name, onChangeText: setName, maxLength: 24, accessibilityLabel: (0, i18n_1.tr)('Tu nombre'), placeholder: (0, i18n_1.tr)('Tu nombre'), placeholderTextColor: t.sub, style: field }),
         react_1.default.createElement(kit_1.T, { kind: "label", style: { fontFamily: tokens_1.FONT.strong } }, "\u00BFCu\u00E1l es la ocasi\u00F3n?"),
-        react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, style: { marginHorizontal: -24 }, contentContainerStyle: { paddingHorizontal: 24, gap: 10, paddingVertical: 4 } }, occasion_1.OCCASIONS.map((x) => react_1.default.createElement(kit_1.Tap, { key: x.id, role: "radio", selected: theme === x.id, label: x.label, onPress: () => setTheme(x.id), style: { width: 104, height: 118, borderRadius: tokens_1.RADIUS.m, backgroundColor: x.bg, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 9, borderWidth: 3, borderColor: theme === x.id ? t.route : x.bg } },
+        react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, style: { marginHorizontal: -24 }, contentContainerStyle: { paddingHorizontal: 24, gap: 10, paddingVertical: 4 } }, occasion_1.OCCASIONS.map((x) => react_1.default.createElement(kit_1.Tap, { key: x.id, role: "radio", selected: theme === x.id, label: x.label, onPress: () => setTheme(x.id), style: { width: 110, height: 118, borderRadius: tokens_1.RADIUS.m, backgroundColor: x.bg, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 9, borderWidth: 3, borderColor: theme === x.id ? t.route : x.bg } },
             react_1.default.createElement(deco_1.Sticker, { id: x.art, size: 68 }),
             react_1.default.createElement(kit_1.T, { kind: "small", center: true, lines: 1, color: x.ink, style: { fontFamily: tokens_1.FONT.strong, fontSize: 13, lineHeight: 18 } }, x.label),
             theme === x.id ? react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', right: 5, top: 5, width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' } },
@@ -25030,7 +25031,7 @@ exports.OCCASIONS = [
     { id: 'cumple', label: 'Cumpleaños', hello: 'Es mi cumple', note: 'Ven a festejar conmigo', slug: 'cumple', bg: '#C90E52', ink: '#FFFFFF', art: 'disco' },
     { id: 'cita', label: 'Una cita', hello: 'Tengo una idea', note: 'Tú y yo. Escoge lo que se te antoje', slug: 'cita', bg: '#5E2A99', ink: '#FFFFFF', art: 'av_cita' },
     { id: 'familia', label: 'En familia', hello: 'Salida familiar', note: 'Escojan, que esta vez vamos todos', slug: 'familia', bg: '#005C4B', ink: '#FFFFFF', art: 'av_familia' },
-    { id: 'festejo', label: 'Hay que celebrar', hello: 'Hay que celebrar', note: 'La ocasión lo merece', slug: 'festejo', bg: '#FECC06', ink: '#11142D', art: 'trago' },
+    { id: 'festejo', label: 'Celebración', hello: 'Hay que celebrar', note: 'La ocasión lo merece', slug: 'festejo', bg: '#FECC06', ink: '#11142D', art: 'trago' },
     { id: 'despedida', label: 'Despedida', hello: 'La última y nos vamos', note: 'Antes de que se vaya, una salida más', slug: 'despedida', bg: '#11142D', ink: '#FFFFFF', art: 'globo' },
 ];
 const occasion = (id) => exports.OCCASIONS.find((o) => o.id === id) ?? exports.OCCASIONS[0];
