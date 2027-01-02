@@ -17185,8 +17185,8 @@ const aria = (p) => ({
 });
 const responder = (p) => { // arrastre: lo mínimo del sistema de respuesta táctil
   if (!p.onResponderMove) return {};
-  const ev = (e) => ({ nativeEvent: { locationX: e.clientX - e.currentTarget.getBoundingClientRect().left, pageX: e.clientX } });
-  return { onPointerDown: (e) => { e.currentTarget.setPointerCapture(e.pointerId); p.onResponderGrant?.(ev(e)); }, onPointerMove: (e) => { if (e.buttons) p.onResponderMove(ev(e)); } };
+  const ev = (e) => ({ nativeEvent: { locationX: e.clientX - e.currentTarget.getBoundingClientRect().left, pageX: e.clientX, pageY: e.clientY } });
+  return { onPointerDown: (e) => { e.currentTarget.setPointerCapture(e.pointerId); p.onResponderGrant?.(ev(e)); }, onPointerMove: (e) => { if (e.buttons) p.onResponderMove(ev(e)); }, ...(p.onResponderRelease ? { onPointerUp: (e) => p.onResponderRelease(ev(e)) } : {}), ...(p.onResponderTerminate ? { onPointerCancel: (e) => p.onResponderTerminate(ev(e)) } : {}) };
 };
 const View = React.forwardRef((p, ref) => {
   const own = React.useRef(null), cb = React.useRef(p.onLayout); cb.current = p.onLayout;
@@ -17363,10 +17363,13 @@ const TabBar_1 = require("apps/mobile/src/ui/TabBar.js");
 const Backup_1 = require("apps/mobile/src/ui/Backup.js");
 const Group_1 = require("apps/mobile/src/screens/Group.js");
 const Weekend_1 = require("apps/mobile/src/screens/Weekend.js");
+const Elegir_1 = require("apps/mobile/src/screens/Elegir.js");
+const Vivo_1 = require("apps/mobile/src/screens/Vivo.js");
+const motion_1 = require("apps/mobile/src/ui/motion.js");
 const Menu_1 = require("apps/mobile/src/ui/Menu.js");
 const Activities_1 = require("apps/mobile/src/screens/Activities.js");
 const Catalog_1 = require("apps/mobile/src/screens/Catalog.js");
-const SCREENS = { '': Welcome_1.Welcome, gustos: Tastes_1.Tastes, inicio: Home_1.Home, explorar: Explore_1.Explore, crear: Create_1.Create, planes: Plans_1.Plans, perfil: Profile_1.Profile, resultados: Results_1.Results, sorpresa: Surprise_1.Surprise, agenda: Agenda_1.Agenda, experiencias: Experiences_1.Experiences, herramientas: Tools_1.Tools, herramienta: Tools_1.Tool, cuentame: Tell_1.Tell, armar: Builder_1.Builder, plan: PlanDetail_1.PlanDetail, actividades: Activities_1.Activities, actividad: Activities_1.ActivityDetail, catalogo: Catalog_1.Catalog, grupo: Group_1.GroupScreen, finde: Weekend_1.Weekend };
+const SCREENS = { '': Welcome_1.Welcome, gustos: Tastes_1.Tastes, inicio: Home_1.Home, explorar: Explore_1.Explore, crear: Create_1.Create, planes: Plans_1.Plans, perfil: Profile_1.Profile, resultados: Results_1.Results, sorpresa: Surprise_1.Surprise, agenda: Agenda_1.Agenda, experiencias: Experiences_1.Experiences, herramientas: Tools_1.Tools, herramienta: Tools_1.Tool, cuentame: Tell_1.Tell, armar: Builder_1.Builder, plan: PlanDetail_1.PlanDetail, actividades: Activities_1.Activities, actividad: Activities_1.ActivityDetail, catalogo: Catalog_1.Catalog, grupo: Group_1.GroupScreen, finde: Weekend_1.Weekend, elegir: Elegir_1.Elegir, vivo: Vivo_1.Vivo };
 function App() {
     const route = (0, _nav_1.useRoute)(), name = route.split('?')[0].split('/')[1] ?? '', S = SCREENS[name] ?? Home_1.Home, { ready } = (0, store_1.useStore)();
     const [toast, setToast] = (0, react_1.useState)('');
@@ -17383,12 +17386,13 @@ function App() {
         return null;
     return react_1.default.createElement(react_1.default.Fragment, null,
         react_1.default.createElement(react_native_safe_area_context_1.SafeAreaInsetsContext.Provider, { value: { ...inset, bottom: bar ? 0 : inset.bottom } },
-            react_1.default.createElement("div", { className: "v scr", key: route },
+            react_1.default.createElement("div", { className: 'v scr' + (_nav_1.nav.back ? ' atras' : ''), key: route },
                 react_1.default.createElement(S, null))),
         bar && !typing ? react_1.default.createElement(TabBar_1.TabBar, { screen: name, onGo: (n) => _nav_1.router.navigate('/' + n) }) : null,
         react_1.default.createElement(Menu_1.Notices, null),
         react_1.default.createElement(Menu_1.Menu, null),
         react_1.default.createElement(Backup_1.BackupSync, null),
+        react_1.default.createElement(motion_1.Confetti, null),
         toast ? react_1.default.createElement("div", { className: "toast", role: "status" }, toast) : null,
         react_1.default.createElement(LogoShow_1.Curtain, null));
 }
@@ -17900,7 +17904,7 @@ function useStore() {
 }
 const useTheme = () => useStore().t;
 exports.useTheme = useTheme;
-const fresh = () => ({ avatar: 'solo', dares: [], checks: [], guided: false, lang: (0, i18n_1.deviceLang)(), visitor: 'local', artists: [], favs: [], reviews: {}, theme: 'ultramar', onboarded: false, name: '', request: (0, engine_1.defaultRequest)(), saved: [], secret: (0, net_1.randomId)(24), groups: [], code: null });
+const fresh = () => ({ avatar: 'solo', dares: [], checks: [], guided: false, lang: (0, i18n_1.deviceLang)(), visitor: 'local', artists: [], favs: [], reviews: {}, theme: 'ultramar', onboarded: false, name: '', request: (0, engine_1.defaultRequest)(), saved: [], secret: (0, net_1.randomId)(24), groups: [], code: null, live: {} });
 /** Lo que viaja al respaldo. */
 const pack = (s) => ({ v: 1, saved: s.saved, favs: s.favs, reviews: s.reviews, artists: s.artists, dares: s.dares, groups: s.groups, name: s.name, avatar: s.avatar, secret: s.secret, music: s.request.music ?? [] });
 function StoreProvider({ children }) {
@@ -17925,7 +17929,7 @@ function StoreProvider({ children }) {
             request.interests = request.interests.filter((c) => catalog_1.LIVE_CATEGORIES.includes(c));
             // El catálogo de demostración ya no existe: se descartan planes con lugares que no están.
             const saved = (p.saved ?? []).filter((x) => x.stops.every((s) => (0, catalog_1.hasPlace)(s.placeId)));
-            setState({ ...base, ...p, favs: (p.favs ?? []).filter(catalog_1.hasPlace), reviews: p.reviews ?? {}, saved, request, secret: p.secret ?? base.secret, groups: p.groups ?? [], code: p.code ?? null });
+            setState({ ...base, ...p, favs: (p.favs ?? []).filter(catalog_1.hasPlace), reviews: p.reviews ?? {}, saved, request, secret: p.secret ?? base.secret, groups: p.groups ?? [], code: p.code ?? null, live: p.live ?? {} });
             setReady(true);
         });
     }, []);
@@ -17979,6 +17983,10 @@ function StoreProvider({ children }) {
         else
             delete reviews[id]; return { ...s, reviews }; }),
         addGroup: (g) => setState((s) => ({ ...s, groups: [g, ...s.groups.filter((x) => x.id !== g.id)].slice(0, 30) })),
+        setLive: (id, l) => setState((s) => { const live = { ...s.live }; if (l)
+            live[id] = l;
+        else
+            delete live[id]; return { ...s, live }; }),
         setCode: (code) => setState((s) => ({ ...s, code })),
         snapshot: () => pack(state),
         restore: (x) => { const b = (x ?? {}), add = (b.saved ?? []).filter((p) => p?.stops?.every((s) => (0, catalog_1.hasPlace)(s.placeId)) && !state.saved.some((q) => q.id === p.id)); setState((s) => ({ ...s, saved: [...s.saved, ...add], favs: [...new Set([...s.favs, ...(b.favs ?? []).filter(catalog_1.hasPlace)])], reviews: { ...(b.reviews ?? {}), ...s.reviews }, artists: [...new Set([...s.artists, ...(b.artists ?? [])])], dares: [...new Set([...s.dares, ...(b.dares ?? [])])], groups: [...s.groups, ...(b.groups ?? []).filter((g) => !s.groups.some((y) => y.id === g.id))], name: s.name || b.name || '', avatar: s.name ? s.avatar : b.avatar ?? s.avatar, secret: b.secret ?? s.secret, request: { ...s.request, ...(b.music && !s.request.music?.length ? { music: b.music } : {}) } })); return add.length; },
@@ -17996,6 +18004,7 @@ exports.groupBudget = groupBudget;
 exports.hoursOn = hoursOn;
 exports.costOf = costOf;
 exports.hardReject = hardReject;
+exports.search = search;
 exports.makePlans = makePlans;
 exports.planWith = planWith;
 exports.planEvent = planEvent;
@@ -20675,6 +20684,118 @@ Privacidad|Privacy|Confidentialité
 Qué guardamos y qué no|What we keep and what we don’t|Ce que nous gardons ou non
 Boletos a la venta ahora|Tickets on sale now|Billets en vente
 Cartelera al momento de Ticketmaster|Live listings from Ticketmaster|Programme en direct de Ticketmaster
+Desliza entre varias opciones|Swipe through several options|Parcourez plusieurs options
+A tu medida|Made to measure|Sur mesure
+Opción {0} de {1}|Option {0} of {1}|Option {0} sur {1}
+Te latió uno|You liked one|Une vous a plu
+Te latieron {0}|You liked {0}|{0} vous ont plu
+Ninguno te convenció|None won you over|Aucune ne vous a convaincu
+Escoge tú o manda los finalistas para que decidan tus amigos.|Pick one yourself, or send the finalists and let your friends decide.|Choisissez, ou envoyez les finalistes et laissez vos amis décider.
+Ábrelo para ver la ruta o cambiarle algo.|Open it to see the route or change something.|Ouvrez-la pour voir l’itinéraire ou la modifier.
+Cambia el día, la zona o el presupuesto y te traemos otros.|Change the day, area or budget and we’ll bring you others.|Changez le jour, le quartier ou le budget et nous en proposerons d’autres.
+Que decidan tus amigos|Let your friends decide|Laissez vos amis décider
+Guardar todos|Save all|Tout enregistrer
+Volver a ver las opciones|See the options again|Revoir les options
+Me late|Love it|J’aime
+Paso|Pass|Non merci
+Paso, ver otra opción|Pass, see another option|Non merci, voir une autre option
+Me late este plan|I like this plan|J’aime cette sortie
+Elegir deslizando|Swipe to choose|Glissez pour choisir
+Hasta 6 opciones a tu medida. Guarda las que te laten y que voten tus amigos|Up to 6 options made for you. Keep the ones you like and let friends vote|Jusqu’à 6 options sur mesure. Gardez vos préférées et faites voter vos amis
+Para comer rico|For great food|Pour bien manger
+Con más calma|At an easy pace|En douceur
+El de las fotos|The photo one|Pour les photos
+Con cultura|With culture|Côté culture
+Incluye {0}|Includes {0}|Comprend {0}
+No gastas nada|You spend nothing|Vous ne dépensez rien
+Usa {0} de tus {1}|Uses {0} of your {1}|Utilise {0} sur vos {1}
+Todo a pie: {0} de caminata|All on foot: {0} of walking|Tout à pied : {0} de marche
+{0} de traslado en total|{0} of travel in total|{0} de trajet au total
+Accesible en todas las paradas|Accessible at every stop|Accessible à chaque étape
+Todo bajo techo|All indoors|Tout à l’abri
+Todo admite mascotas|Pets welcome everywhere|Animaux acceptés partout
+Todo admite niñas y niños|Kids welcome everywhere|Enfants bienvenus partout
+Cumpleaños|Birthday|Anniversaire
+Una cita|A date|Un rendez-vous
+Hay que celebrar|Let’s celebrate|Il faut fêter ça
+Despedida|Farewell|Départ
+Hay plan|There’s a plan|On sort
+Es mi cumple|It’s my birthday|C’est mon anniversaire
+Tengo una idea|I have an idea|J’ai une idée
+Salida familiar|Family outing|Sortie en famille
+La última y nos vamos|One last outing|Une dernière sortie
+Ya toca vernos. ¿Le entran?|It’s been too long. Are you in?|Il est temps de se voir. Partants ?
+Ven a festejar conmigo|Come celebrate with me|Venez fêter ça avec moi
+Tú y yo. Escoge lo que se te antoje|You and me. Pick whatever you fancy|Toi et moi. Choisis ce qui te tente
+Escojan, que esta vez vamos todos|Pick one, this time we’re all going|Choisissez, cette fois on y va tous
+La ocasión lo merece|The occasion deserves it|L’occasion le mérite
+Antes de que se vaya, una salida más|One more outing before they leave|Une sortie de plus avant le départ
+Escoge entre {0} planes|Choose between {0} plans|Choisissez parmi {0} sorties
+Escojan entre {0} planes|Choose between {0} plans|Choisissez parmi {0} sorties
+Duelo de {0} planes|{0}-plan showdown|Duel de {0} sorties
+¿Cuál es la ocasión?|What’s the occasion?|Quelle est l’occasion ?
+Tu mensaje|Your message|Votre message
+Personaliza la dirección|Customize the address|Personnalisez l’adresse
+Cada quien vota por su plan favorito y dice si va. Gana el más votado.|Everyone votes for a favourite plan and says if they’re in. Top votes win.|Chacun vote pour sa sortie préférée et dit s’il vient. La plus votée gagne.
+Abrir y votar|Open and vote|Ouvrir et voter
+Ver el plan final|See the final plan|Voir la sortie finale
+Falta 1 día|1 day to go|Dans 1 jour
+Faltan {0} días|{0} days to go|Dans {0} jours
+Faltan {0} h|{0} h to go|Dans {0} h
+Faltan {0} min|{0} min to go|Dans {0} min
+Ganó este plan|This plan won|Cette sortie a gagné
+Vota por tu favorito|Vote for your favourite|Votez pour votre préférée
+Así va el duelo|How the vote stands|Où en est le duel
+Video e imagen para historias|Video and image for stories|Vidéo et image pour stories
+Video para TikTok e historias|Video for TikTok and stories|Vidéo pour TikTok et stories
+Crear video animado|Create animated video|Créer une vidéo animée
+Video de tu plan|Video of your plan|Vidéo de votre sortie
+Grabando tu video: {0}%. No cierres esta pantalla.|Recording your video: {0}%. Keep this screen open.|Enregistrement : {0} %. Gardez cet écran ouvert.
+Compartir video|Share video|Partager la vidéo
+Guardar video|Save video|Enregistrer la vidéo
+Video guardado en tus descargas|Video saved to your downloads|Vidéo enregistrée dans vos téléchargements
+Este navegador no pudo crear el video. Usa la imagen.|This browser couldn’t create the video. Use the image.|Ce navigateur n’a pas pu créer la vidéo. Utilisez l’image.
+Tu navegador lo guarda en formato WebM. Si Instagram no lo acepta, usa la imagen.|Your browser saves it as WebM. If Instagram rejects it, use the image.|Votre navigateur l’enregistre en WebM. Si Instagram le refuse, utilisez l’image.
+Medida vertical para Instagram, TikTok y estados de WhatsApp. Lleva el crédito de las fotos. El video va sin música: ponle la que esté de moda.|Vertical size for Instagram, TikTok and WhatsApp status. It includes photo credits. The video has no music: add whatever’s trending.|Format vertical pour Instagram, TikTok et statuts WhatsApp. Avec le crédit des photos. La vidéo est sans musique : ajoutez celle du moment.
+Foto|Photo|Photo
+Salida en vivo|Live outing|Sortie en direct
+Seguir con la salida|Continue the outing|Continuer la sortie
+Te decimos a qué hora salir, qué sigue y qué hacer si se hace tarde|We tell you when to leave, what’s next and what to do if you run late|Nous vous disons quand partir, la suite et que faire en cas de retard
+Tu salida|Your outing|Votre sortie
+{0} de {1} paradas|{0} of {1} stops|{0} étapes sur {1}
+¡Salida completa!|Outing complete!|Sortie terminée !
+Parada en curso|Current stop|Étape en cours
+Ya casi es el día|Almost time|C’est bientôt
+Con retraso|Running late|En retard
+Sigue|Up next|Ensuite
+Es hoy|It’s today|C’est aujourd’hui
+Hora de salir|Time to leave|L’heure de partir
+Califica los lugares y presume la salida.|Rate the places and show off your outing.|Notez les lieux et partagez votre sortie.
+Armar otra salida|Plan another outing|Composer une autre sortie
+Este plan ya pasó|This plan has passed|Cette sortie est passée
+Puedes repetirlo el sábado: revisamos que todo abra ese día.|You can repeat it Saturday: we check that everything is open.|Vous pouvez la refaire samedi : nous vérifions que tout est ouvert.
+Era una función con fecha: arma otra salida.|It was a dated show: plan another outing.|C’était un spectacle daté : composez une autre sortie.
+Repetirlo el sábado|Repeat it Saturday|La refaire samedi
+{0}, salida a las {1}|{0}, leave at {1}|{0}, départ à {1}
+Hay que salir en {0} para llegar a las {1}|Leave in {0} to arrive at {1}|Partez dans {0} pour arriver à {1}
+Hay que salir ya: son {0} min de camino|Leave now: it’s {0} min away|Partez maintenant : {0} min de trajet
+Retraso de {0}|Running {0} late|{0} de retard
+Quedan {0} aquí|{0} left here|Encore {0} ici
+Quedan {0} en la última parada|{0} left at the last stop|Encore {0} à la dernière étape
+Ya es hora de ir a la siguiente parada|Time to head to the next stop|C’est l’heure de l’étape suivante
+Ya es hora de cerrar la salida|Time to wrap up|C’est l’heure de conclure
+Siguiente parada|Next stop|Étape suivante
+Terminar la salida|Finish the outing|Terminer la sortie
+Ya llegué|I’m here|J’y suis
+Recorremos todo {0} y revisamos que los lugares sigan abiertos.|We’ll shift everything by {0} and check that places are still open.|Nous décalons tout de {0} et vérifions que les lieux restent ouverts.
+Recorrer horarios|Shift the schedule|Décaler les horaires
+Consejo|Tip|Conseil
+Ver horario y detalles|See hours and details|Voir horaires et détails
+Tu próxima salida|Your next outing|Votre prochaine sortie
+Tu salida es hoy|Your outing is today|Votre sortie est aujourd’hui
+Toca para ver qué sigue|Tap to see what’s next|Touchez pour voir la suite
+día|day|jour
+días|days|jours
 `;
 exports.UI_MORE = ROWS.trim().split('\n').map((l) => l.split('|'));
 
@@ -23216,27 +23337,65 @@ function Slider({ steps, value, onChange, label, text }) {
 
 },
 "apps/mobile/src/ui/TabBar.js":(module,exports,require)=>{"use strict";
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.hasBar = exports.TAB_SPACE = void 0;
 exports.TabBar = TabBar;
-const react_1 = __importDefault(require("react"));
+const react_1 = __importStar(require("react"));
 const react_native_1 = require("react-native");
 const react_native_safe_area_context_1 = require("react-native-safe-area-context");
 const i18n_1 = require("apps/mobile/src/core/i18n.js");
 const store_1 = require("apps/mobile/src/state/store.js");
 const brand_1 = require("apps/mobile/src/ui/brand.js");
+const deco_1 = require("apps/mobile/src/ui/deco.js");
 const kit_1 = require("apps/mobile/src/ui/kit.js");
 /** Aire al final de las pantallas con pestañas. La barra ya no flota: ocupa su propio lugar. */
 exports.TAB_SPACE = 32;
 const TABS = [['inicio', 'Inicio', 'home'], ['explorar', 'Explorar', 'compass'], ['crear', 'Crear', 'q'], ['planes', 'Mis planes', 'ticket'], ['perfil', 'Perfil', 'user']];
 /** Pestaña que se ilumina en cada pantalla interior. */
-const PARENT = { plan: 'planes', grupo: 'planes', finde: 'explorar', experiencias: 'explorar', agenda: 'explorar', actividades: 'explorar', actividad: 'explorar', catalogo: 'explorar', herramientas: 'explorar', herramienta: 'explorar', resultados: 'crear', sorpresa: 'crear', cuentame: 'crear', armar: 'crear' };
+const PARENT = { plan: 'planes', grupo: 'planes', finde: 'explorar', elegir: 'crear', vivo: 'planes', experiencias: 'explorar', agenda: 'explorar', actividades: 'explorar', actividad: 'explorar', catalogo: 'explorar', herramientas: 'explorar', herramienta: 'explorar', resultados: 'crear', sorpresa: 'crear', cuentame: 'crear', armar: 'crear' };
 /** Bienvenida y gustos van a pantalla completa. Todo lo demás lleva menú. */
 const hasBar = (name) => name !== '' && name !== 'gustos';
 exports.hasBar = hasBar;
+/** El icono brinca al activarse. */
+function Hop({ on, children }) {
+    const still = (0, kit_1.useReduceMotion)(), v = (0, react_1.useRef)(new react_native_1.Animated.Value(1)).current, was = (0, react_1.useRef)(on);
+    (0, react_1.useEffect)(() => { const go = on && !was.current; was.current = on; if (!go || still)
+        return; v.setValue(0); const a = react_native_1.Animated.timing(v, { toValue: 1, duration: 460, easing: react_native_1.Easing.out(react_native_1.Easing.back(3)), useNativeDriver: true }); a.start(); return () => a.stop(); }, [on, still, v]);
+    return react_1.default.createElement(react_native_1.Animated.View, { style: { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [9, 0] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.75, 1] }) }] } }, children);
+}
 /** Menú fijo de toda la app, con la Q oficial al centro. Se ve también dentro de un plan. */
 function TabBar({ screen, onGo }) {
     const { t, saved } = (0, store_1.useStore)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)(), active = PARENT[screen] ?? screen;
@@ -23244,7 +23403,9 @@ function TabBar({ screen, onGo }) {
         const on = active === id, name = id === 'planes' && (0, i18n_1.getLang)() !== 'es' ? 'Planes' : label, c = on ? t.primary : t.ink;
         return (react_1.default.createElement(kit_1.Tap, { key: id, role: "tab", selected: on, label: id === 'planes' && saved.length ? `Mis planes: ${saved.length}` : label, onPress: () => onGo(id), style: { flex: 1, height: 62, alignItems: 'center', justifyContent: 'flex-end', gap: 2, paddingBottom: 8 } },
             icon === 'q' ? react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: -12, width: 52, height: 52, borderRadius: 26, backgroundColor: '#FEF8F0', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: on ? t.route : t.card, boxShadow: '0px 4px 12px rgba(17,20,45,0.2)' } },
-                react_1.default.createElement(brand_1.QMark, { size: 30 })) : react_1.default.createElement(react_native_1.View, null,
+                react_1.default.createElement(deco_1.Sway, { deg: on ? 0 : 7, ms: 1800 },
+                    react_1.default.createElement(brand_1.QMark, { size: 30 }))) : react_1.default.createElement(Hop, { on: on },
+                on ? react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', left: -13, right: -13, top: -3, bottom: -3, borderRadius: 16, backgroundColor: t.primary, opacity: 0.13 } }) : null,
                 react_1.default.createElement(kit_1.Icon, { name: icon, color: c, size: 25 }),
                 id === 'planes' && saved.length ? react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: -5, right: -11, minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 5, backgroundColor: t.route, alignItems: 'center', justifyContent: 'center' } },
                     react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.dark ? '#0B0D1C' : '#FFFFFF', style: { fontSize: 11, lineHeight: 14, fontFamily: 'DMSans_700Bold' } }, saved.length > 9 ? '9+' : String(saved.length))) : null),
@@ -23416,17 +23577,13 @@ const Experiences_1 = require("apps/mobile/src/screens/Experiences.js");
 const weekend_1 = require("apps/mobile/src/core/weekend.js");
 const Weekend_1 = require("apps/mobile/src/screens/Weekend.js");
 const Activities_1 = require("apps/mobile/src/screens/Activities.js");
+const live_1 = require("apps/mobile/src/core/live.js");
+const motion_1 = require("apps/mobile/src/ui/motion.js");
+const Vivo_1 = require("apps/mobile/src/screens/Vivo.js");
 const Tools_1 = require("apps/mobile/src/screens/Tools.js");
 const LogoShow_1 = require("apps/mobile/src/ui/LogoShow.js");
 const places_1 = require("apps/mobile/src/ui/places.js");
 const MOODS = [['Antojos', 'gastronomico', 'taco', '#FFD3DF'], ['Fiesta', 'nocturno', 'disco', '#CDF3E1'], ['Cultura', 'cultural', 'palacio', '#DFD5FB'], ['Sin prisa', 'relajado', 'jacaranda', '#FFE9A8'], ['Para reírse', 'divertido', 'dados', '#CFE0FF'], ['Romántico', 'romantico', 'trago', '#FFD9C2']];
-/** Acercamiento lento de la portada, como si la cámara respirara. */
-function Drift({ children }) {
-    const still = (0, kit_1.useReduceMotion)(), v = (0, react_1.useRef)(new react_native_1.Animated.Value(0)).current;
-    (0, react_1.useEffect)(() => { if (still)
-        return; const a = react_native_1.Animated.timing(v, { toValue: 1, duration: 14000, easing: react_native_1.Easing.inOut(react_native_1.Easing.cubic), useNativeDriver: true }); a.start(); return () => a.stop(); }, [still, v]);
-    return react_1.default.createElement(react_native_1.Animated.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1.02, 1.16] }) }] } }, children);
-}
 /** La puerta principal de la app: contar con palabras propias qué se quiere. */
 function TellButton() {
     const { t } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)();
@@ -23459,8 +23616,7 @@ function Home() {
     const saved = plan ? isSaved(plan.id) : false;
     return (react_1.default.createElement(react_native_1.ScrollView, { style: { flex: 1, backgroundColor: t.bg }, contentContainerStyle: { paddingBottom: TabBar_1.TAB_SPACE }, keyboardShouldPersistTaps: "handled" },
         react_1.default.createElement(react_native_1.View, { style: { height: heroH, backgroundColor: '#0B0D1C', justifyContent: 'space-between', borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' } },
-            react_1.default.createElement(Drift, null,
-                react_1.default.createElement(photo_1.Pic, { id: plan ? (0, cover_1.coverOf)(plan) : catalog_1.ZONES[r.zone].cover })),
+            react_1.default.createElement(motion_1.Slides, { ids: plan ? [(0, cover_1.coverOf)(plan), ...plan.stops.map((s) => s.placeId).filter((x) => x !== (0, cover_1.coverOf)(plan) && (0, photo_1.hasShot)(x))] : [catalog_1.ZONES[r.zone].cover] }),
             react_1.default.createElement(photo_1.Shade, { top: true, from: 0, to: 0.95 }),
             react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: inset.top + 12, paddingHorizontal: 20 } },
                 react_1.default.createElement(kit_1.Tap, { onPress: () => (0, LogoShow_1.curtain)(() => undefined), label: "Ver la animaci\u00F3n de Qu\u00E9 plan?" },
@@ -23478,9 +23634,11 @@ function Home() {
                 react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 4 } },
                     react_1.default.createElement(kit_1.Btn, { title: "Descubrir la ruta", after: "go", tone: "sun", style: { flex: 1, minHeight: 60 }, onPress: go }),
                     react_1.default.createElement(kit_1.Tap, { onPress: () => toggleSaved(plan), selected: saved, label: saved ? 'Quitar de mis planes' : 'Guardar plan', style: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' } },
-                        react_1.default.createElement(kit_1.Icon, { name: "save", color: saved ? '#FD1B70' : '#11142D', fill: saved ? '#FD1B70' : 'none' }))))) : react_1.default.createElement(react_native_1.View, { style: { padding: 22, paddingBottom: 40, gap: 6 } },
+                        react_1.default.createElement(kit_1.Icon, { name: "save", color: saved ? '#FD1B70' : '#11142D', fill: saved ? '#FD1B70' : 'none' }),
+                        react_1.default.createElement(motion_1.Burst, { on: saved, size: 58 }))))) : react_1.default.createElement(react_native_1.View, { style: { padding: 22, paddingBottom: 40, gap: 6 } },
                 react_1.default.createElement(deco_1.Title, { color: "#FFFFFF" }, "As\u00ED no cabe ning\u00FAn plan"),
                 react_1.default.createElement(kit_1.T, { color: "#D6D9EA" }, "Toca \u00ABArmar mi plan\u00BB y te decimos qu\u00E9 conviene mover."))),
+        react_1.default.createElement(NextUp, null),
         kept.length ? react_1.default.createElement(Row, { title: "Tus planes guardados", more: () => router.navigate('/planes') }, kept.slice(0, 8).map((p) => (react_1.default.createElement(kit_1.Tap, { key: p.id, onPress: () => router.push(`/plan/${p.id}`), label: `${(0, i18n_1.tr)(p.title)}. ${(0, format_1.longDate)(p.request.date)}`, style: { width: 210, height: 150, borderRadius: tokens_1.RADIUS.m, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: '#0B0D1C' } },
             react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } },
                 react_1.default.createElement(photo_1.Pic, { id: (0, cover_1.coverOf)(p) })),
@@ -23540,6 +23698,26 @@ function Tile({ title, img, w, h, onPress }) {
         react_1.default.createElement(photo_1.Illus, { id: img }),
         react_1.default.createElement(kit_1.T, { kind: "label", color: "#FFFFFF", style: { padding: 14 } }, title)));
 }
+/** La próxima salida guardada, con cuenta regresiva y entrada al modo en vivo. */
+function NextUp() {
+    const { saved, live, t } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), [now, setNow] = (0, react_1.useState)(() => new Date());
+    (0, react_1.useEffect)(() => { const k = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(k); }, []);
+    const p = saved.filter((x) => (0, live_1.minuteOf)(now, x.request.date) < x.end + 120 && (live[x.id]?.done ?? 0) < x.stops.length && x.stops.length).sort((a, b) => a.request.date.localeCompare(b.request.date) || a.start - b.start)[0];
+    if (!p)
+        return null;
+    const mins = p.start - (0, live_1.minuteOf)(now, p.request.date), on = p.request.date === (0, engine_1.dateFor)('hoy', now);
+    return (react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, paddingTop: 24 } },
+        react_1.default.createElement(kit_1.Tap, { onPress: () => router.push(`/vivo/${p.id}`), label: "Tu pr\u00F3xima salida", style: { borderRadius: tokens_1.RADIUS.l, overflow: 'hidden', backgroundColor: t.dark ? t.field : '#11142D', padding: 18, gap: 12 } },
+            react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', gap: 14 } },
+                react_1.default.createElement(react_native_1.View, { style: { width: 64, height: 64, borderRadius: 18, overflow: 'hidden' } },
+                    react_1.default.createElement(photo_1.Pic, { id: (0, cover_1.coverOf)(p) })),
+                react_1.default.createElement(react_native_1.View, { style: { flex: 1, minWidth: 0 } },
+                    react_1.default.createElement(kit_1.T, { kind: "small", color: "#FECC06", style: { fontFamily: tokens_1.FONT.strong } }, on ? 'Tu salida es hoy' : 'Tu próxima salida'),
+                    react_1.default.createElement(kit_1.T, { kind: "head", color: "#FFFFFF", lines: 2 }, p.title),
+                    react_1.default.createElement(kit_1.T, { kind: "small", color: "#E6E8F5" }, (0, format_1.longDate)(p.request.date))),
+                react_1.default.createElement(kit_1.Icon, { name: "next", color: "#FFFFFF" })),
+            mins > 0 ? react_1.default.createElement(Vivo_1.Countdown, { mins: mins, light: true }) : react_1.default.createElement(kit_1.T, { kind: "label", color: "#FFFFFF" }, "Toca para ver qu\u00E9 sigue"))));
+}
 /** Puerta a la edición semanal. De jueves a domingo va con más fuerza. */
 function WeekendCard() {
     const { w, picks, days } = (0, Weekend_1.useWeekend)(), router = (0, expo_router_1.useRouter)(), d = days.find((x) => w?.[x]), p = picks[0]?.plan;
@@ -23558,13 +23736,14 @@ function WeekendCard() {
 }
 function Row({ title, children, more }) {
     const { t } = (0, store_1.useStore)();
-    return (react_1.default.createElement(react_native_1.View, { style: { paddingTop: 36, gap: 14 } },
-        react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 12 } },
-            react_1.default.createElement(react_native_1.View, { style: { flex: 1 } },
-                react_1.default.createElement(deco_1.Title, { kind: "title" }, title)),
-            more ? react_1.default.createElement(kit_1.Tap, { onPress: more, label: `Ver todo: ${title}`, style: { minHeight: 44, justifyContent: 'center' } },
-                react_1.default.createElement(kit_1.T, { kind: "label", color: t.primary }, "Ver todo")) : null),
-        react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { paddingHorizontal: 20, gap: 14, paddingBottom: 4 } }, children)));
+    return (react_1.default.createElement(motion_1.Reveal, { style: { paddingTop: 36 } },
+        react_1.default.createElement(react_native_1.View, { style: { gap: 14 } },
+            react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 12 } },
+                react_1.default.createElement(react_native_1.View, { style: { flex: 1 } },
+                    react_1.default.createElement(deco_1.Title, { kind: "title" }, title)),
+                more ? react_1.default.createElement(kit_1.Tap, { onPress: more, label: `Ver todo: ${title}`, style: { minHeight: 44, justifyContent: 'center' } },
+                    react_1.default.createElement(kit_1.T, { kind: "label", color: t.primary }, "Ver todo")) : null),
+            react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { paddingHorizontal: 20, gap: 14, paddingBottom: 4 } }, children))));
 }
 
 },
@@ -23580,12 +23759,14 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.coverOf = void 0;
 const catalog_1 = require("apps/mobile/src/core/catalog.js");
 const photo_1 = require("apps/mobile/src/ui/photo.js");
+/** Fotos correctas pero cerradas a un detalle: no dicen mucho como portada. */
+const WEAK = new Set(['tacuba']);
 /** La parada más fotogénica representa al plan. */
 const coverOf = (p) => {
     const own = p.id.startsWith('act-') ? p.stops.find((s) => s.locked) : undefined;
     if (own)
         return own.placeId;
-    const day = p.start < 17 * 60, rate = (x) => x.quality + (x.tags.includes('foto') ? 0.1 : 0) + ((0, photo_1.hasShot)(x.id) ? 1 : 0) - (day && (0, photo_1.isNight)(x.id) ? 0.8 : 0);
+    const day = p.start < 17 * 60, rate = (x) => x.quality + (x.tags.includes('foto') ? 0.1 : 0) + ((0, photo_1.hasShot)(x.id) ? 1 : 0) - (day && (0, photo_1.isNight)(x.id) ? 0.8 : 0) - (WEAK.has(x.id) ? 0.95 : 0);
     return p.stops.map((s) => (0, catalog_1.placeById)(s.placeId)).reduce((a, b) => (rate(b) > rate(a) ? b : a)).id;
 };
 exports.coverOf = coverOf;
@@ -24273,6 +24454,1026 @@ function ActivityDetail() {
 }
 
 },
+"apps/mobile/src/core/live.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.left = exports.lateBy = exports.shifted = exports.minuteOf = exports.LIVE0 = void 0;
+exports.phase = phase;
+const engine_1 = require("apps/mobile/src/core/engine.js");
+const format_1 = require("apps/mobile/src/core/format.js");
+exports.LIVE0 = { done: 0, at: false, shift: 0 };
+const minuteOf = (now, date) => Math.round((now.getTime() - (0, format_1.parseDate)(date).getTime()) / 60000);
+exports.minuteOf = minuteOf;
+/** Plan recorrido hacia adelante cuando van tarde. Los avisos los recalcula el mismo motor. */
+const shifted = (p, mins) => (mins ? (0, engine_1.reflow)(p, p.stops, { ...p.request, start: p.request.start + mins }) : p);
+exports.shifted = shifted;
+function phase(p, l, now) {
+    const m = (0, exports.minuteOf)(now, p.request.date), i = Math.min(l.done, p.stops.length - 1), s = p.stops[i];
+    if (l.done >= p.stops.length || !s)
+        return { phase: 'fin', i, mins: 0 };
+    if (l.at)
+        return { phase: 'aqui', i, mins: s.end - m };
+    if (!l.done && p.request.date > (0, format_1.isoDate)(now))
+        return { phase: 'antes', i, mins: s.start - s.legMins - m };
+    return { phase: 'camino', i, mins: s.start - s.legMins - m };
+}
+/** Minutos de retraso que conviene sumar: nunca adelanta. */
+const lateBy = (p, l, now) => { const x = phase(p, l, now); return x.phase === 'camino' && x.mins < -5 ? Math.ceil(-x.mins / 5) * 5 : 0; };
+exports.lateBy = lateBy;
+/** Lo que falta para salir, en días, horas y minutos. */
+const left = (mins) => { const x = Math.max(0, mins); return { d: Math.floor(x / 1440), h: Math.floor((x % 1440) / 60), m: x % 60 }; };
+exports.left = left;
+
+},
+"apps/mobile/src/ui/motion.js":(module,exports,require)=>{"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.party = void 0;
+exports.Reveal = Reveal;
+exports.CountUp = CountUp;
+exports.Slides = Slides;
+exports.Pulse = Pulse;
+exports.Burst = Burst;
+exports.Confetti = Confetti;
+const react_1 = __importStar(require("react"));
+const react_native_1 = require("react-native");
+const kit_1 = require("apps/mobile/src/ui/kit.js");
+const photo_1 = require("apps/mobile/src/ui/photo.js");
+/** MOVIMIENTO. Todo respeta «reducir movimiento» del teléfono y ninguna pieza cambia el tamaño de la pantalla al animarse. */
+const out = react_native_1.Easing.out(react_native_1.Easing.cubic);
+/** Aparece al entrar en pantalla mientras se desliza. En el teléfono aparece al montarse. */
+function Reveal({ children, i = 0, style }) {
+    const still = (0, kit_1.useReduceMotion)(), v = (0, react_1.useRef)(new react_native_1.Animated.Value(0)).current, box = (0, react_1.useRef)(null), [on, setOn] = (0, react_1.useState)(false);
+    (0, react_1.useEffect)(() => {
+        const IO = globalThis.IntersectionObserver, el = box.current;
+        if (!IO || !el?.nodeType) {
+            setOn(true);
+            return;
+        }
+        const o = new IO((e) => { if (e.some((x) => x.isIntersecting || x.boundingClientRect.top < 0)) {
+            setOn(true);
+            o.disconnect();
+        } }, { rootMargin: '0px 0px -6% 0px' });
+        o.observe(el);
+        return () => o.disconnect();
+    }, []);
+    (0, react_1.useEffect)(() => { if (!on)
+        return; if (still) {
+        v.setValue(1);
+        return;
+    } const a = react_native_1.Animated.timing(v, { toValue: 1, duration: 560, delay: 70 * i, easing: out, useNativeDriver: true }); a.start(); return () => a.stop(); }, [on, still, v, i]);
+    return react_1.default.createElement(react_native_1.View, { ref: box, style: style },
+        react_1.default.createElement(react_native_1.Animated.View, { style: { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [34, 0] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) }] } }, children));
+}
+/** Número que sube hasta su valor. Para lectores de pantalla siempre es el valor final. */
+function CountUp({ to, text, kind = 'head', color, style }) {
+    const still = (0, kit_1.useReduceMotion)(), [n, setN] = (0, react_1.useState)(to), from = (0, react_1.useRef)(0);
+    (0, react_1.useEffect)(() => {
+        if (still || !to) {
+            setN(to);
+            from.current = to;
+            return;
+        }
+        const a = from.current, t0 = Date.now(), k = setInterval(() => { const p = Math.min(1, (Date.now() - t0) / 700), v = Math.round(a + (to - a) * (1 - (1 - p) ** 3)); setN(v); if (p === 1) {
+            clearInterval(k);
+            from.current = to;
+        } }, 33);
+        return () => { clearInterval(k); from.current = to; };
+    }, [to, still]);
+    return react_1.default.createElement(react_native_1.View, { accessible: true, accessibilityLabel: text(to) },
+        react_1.default.createElement(kit_1.T, { kind: kind, raw: true, ...(color ? { color } : {}), style: style }, text(n)));
+}
+/** Fotos que se relevan con un acercamiento lento. */
+function Slides({ ids, ms = 4200 }) {
+    const still = (0, kit_1.useReduceMotion)(), [k, setK] = (0, react_1.useState)(0), key = ids.join(), full = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 };
+    (0, react_1.useEffect)(() => { setK(0); if (still || ids.length < 2)
+        return; const i = setInterval(() => { if (globalThis.document?.hidden !== true)
+        setK((x) => x + 1); }, ms); return () => clearInterval(i); }, [key, still, ms]);
+    const now = ids[k % ids.length], prev = k ? ids[(k - 1) % ids.length] : null;
+    return react_1.default.createElement(react_native_1.View, { style: { ...full, overflow: 'hidden' } },
+        prev ? react_1.default.createElement(react_native_1.View, { style: full },
+            react_1.default.createElement(photo_1.Pic, { id: prev })) : null,
+        react_1.default.createElement(Zoom, { key: `${key}${k}`, first: !k, ms: ms + 1200 },
+            react_1.default.createElement(photo_1.Pic, { id: now })));
+}
+function Zoom({ children, first, ms }) {
+    const still = (0, kit_1.useReduceMotion)(), z = (0, react_1.useRef)(new react_native_1.Animated.Value(0)).current, f = (0, react_1.useRef)(new react_native_1.Animated.Value(first ? 1 : 0)).current;
+    (0, react_1.useEffect)(() => { if (still) {
+        f.setValue(1);
+        return;
+    } const a = react_native_1.Animated.timing(z, { toValue: 1, duration: ms, easing: react_native_1.Easing.linear, useNativeDriver: true }), b = react_native_1.Animated.timing(f, { toValue: 1, duration: 900, easing: out, useNativeDriver: true }); a.start(); b.start(); return () => { a.stop(); b.stop(); }; }, [still, z, f, ms]);
+    return react_1.default.createElement(react_native_1.Animated.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: f, transform: [{ scale: z.interpolate({ inputRange: [0, 1], outputRange: [1.03, 1.15] }) }] } }, children);
+}
+/** Aro que late detrás de una acción importante. */
+function Pulse({ color, size, children }) {
+    const still = (0, kit_1.useReduceMotion)(), v = (0, react_1.useRef)(new react_native_1.Animated.Value(0)).current;
+    (0, react_1.useEffect)(() => { if (still)
+        return; let on = true; const go = () => { v.setValue(0); react_native_1.Animated.timing(v, { toValue: 1, duration: 1700, easing: out, useNativeDriver: true }).start(({ finished }) => { if (finished && on)
+        go(); }); }; go(); return () => { on = false; v.setValue(0); }; }, [still, v]);
+    return react_1.default.createElement(react_native_1.View, { style: { width: size, height: size, alignItems: 'center', justifyContent: 'center' } },
+        still ? null : react_1.default.createElement(react_native_1.Animated.View, { pointerEvents: "none", style: { position: 'absolute', width: size, height: size, borderRadius: size / 2, backgroundColor: color, opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.75] }) }] } }),
+        children);
+}
+/** Chispas alrededor de un botón al activarlo. */
+function Burst({ on, size = 60, color = '#FD1B70' }) {
+    const still = (0, kit_1.useReduceMotion)(), v = (0, react_1.useRef)(new react_native_1.Animated.Value(1)).current, was = (0, react_1.useRef)(on);
+    (0, react_1.useEffect)(() => { const start = on && !was.current; was.current = on; if (!start || still)
+        return; v.setValue(0); const a = react_native_1.Animated.timing(v, { toValue: 1, duration: 620, easing: out, useNativeDriver: true }); a.start(); return () => a.stop(); }, [on, still, v]);
+    return react_1.default.createElement(react_native_1.View, { pointerEvents: "none", style: { position: 'absolute', left: size / 2 - 4, top: size / 2 - 4, width: 8, height: 8 } }, Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * 6.283, r = size * (i % 2 ? 0.95 : 0.75); return react_1.default.createElement(react_native_1.Animated.View, { key: i, style: { position: 'absolute', width: 8, height: 8, borderRadius: i % 3 ? 4 : 2, backgroundColor: i % 3 === 1 ? '#FECC06' : i % 3 ? color : '#272FDA', opacity: v.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 1, 0] }), transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, Math.cos(a) * r] }) }, { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, Math.sin(a) * r] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [1.2, 0.3] }) }] } }); }));
+}
+let fire = null;
+/** Papel picado sobre toda la pantalla: solo en momentos grandes. */
+const party = () => fire?.();
+exports.party = party;
+const INKS = ['#FD1B70', '#FECC06', '#272FDA', '#00A884', '#FF8A1F', '#7B3FC4'];
+function Confetti() {
+    const still = (0, kit_1.useReduceMotion)(), [n, setN] = (0, react_1.useState)(0);
+    (0, react_1.useEffect)(() => { fire = () => setN((x) => x + 1); return () => { fire = null; }; }, []);
+    return still || !n ? null : react_1.default.createElement(Rain, { key: n, onDone: () => setN(0) });
+}
+function Rain({ onDone }) {
+    const { width: W, height: H } = (0, react_native_1.useWindowDimensions)(), v = (0, react_1.useRef)(new react_native_1.Animated.Value(0)).current;
+    const bits = (0, react_1.useMemo)(() => Array.from({ length: 46 }, (_, i) => ({ x: Math.random() * W, drift: (Math.random() - 0.5) * 150, from: -30 - Math.random() * H * 0.45, spin: (Math.random() - 0.5) * 1100, w: 7 + Math.random() * 8, h: 10 + Math.random() * 10, c: INKS[i % INKS.length], dot: i % 5 === 0 })), []);
+    (0, react_1.useEffect)(() => { const a = react_native_1.Animated.timing(v, { toValue: 1, duration: 2600, easing: react_native_1.Easing.linear, useNativeDriver: true }); a.start(({ finished }) => { if (finished)
+        onDone(); }); return () => a.stop(); }, [v]);
+    return react_1.default.createElement(react_native_1.View, { pointerEvents: "none", accessibilityElementsHidden: true, style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 70, overflow: 'hidden' } }, bits.map((b, i) => react_1.default.createElement(react_native_1.Animated.View, { key: i, style: { position: 'absolute', left: b.x, top: 0, width: b.w, height: b.dot ? b.w : b.h, borderRadius: b.dot ? b.w / 2 : 2, backgroundColor: b.c, opacity: v.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 1, 0] }), transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, b.drift] }) }, { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [b.from, H * 1.05] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${b.spin}deg`] }) }] } })));
+}
+
+},
+"apps/mobile/src/screens/Vivo.js":(module,exports,require)=>{"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Countdown = Countdown;
+exports.Vivo = Vivo;
+const expo_router_1 = require("expo-router");
+const react_1 = __importStar(require("react"));
+const react_native_1 = require("react-native");
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const format_1 = require("apps/mobile/src/core/format.js");
+const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const links_1 = require("apps/mobile/src/core/links.js");
+const engine_1 = require("apps/mobile/src/core/engine.js");
+const live_1 = require("apps/mobile/src/core/live.js");
+const net_1 = require("apps/mobile/src/core/net.js");
+const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const store_1 = require("apps/mobile/src/state/store.js");
+const Invite_1 = require("apps/mobile/src/ui/Invite.js");
+const deco_1 = require("apps/mobile/src/ui/deco.js");
+const kit_1 = require("apps/mobile/src/ui/kit.js");
+const motion_1 = require("apps/mobile/src/ui/motion.js");
+const photo_1 = require("apps/mobile/src/ui/photo.js");
+const places_1 = require("apps/mobile/src/ui/places.js");
+const story_1 = require("apps/mobile/src/ui/story.js");
+const PlanMap_1 = require("apps/mobile/src/ui/PlanMap.js");
+const format_2 = require("apps/mobile/src/core/format.js");
+/** Cuenta regresiva en tres casillas. */
+function Countdown({ mins, light }) {
+    const { t } = (0, store_1.useStore)(), x = (0, live_1.left)(mins), cells = (x.d ? [[x.d, x.d === 1 ? 'día' : 'días'], [x.h, 'h'], [x.m, 'min']] : [[x.h, 'h'], [x.m, 'min']]);
+    return react_1.default.createElement(react_native_1.View, { accessible: true, accessibilityLabel: cells.map(([n, l]) => `${n} ${(0, i18n_1.tr)(l)}`).join(' '), style: { flexDirection: 'row', gap: 8 } }, cells.map(([n, l]) => react_1.default.createElement(react_native_1.View, { key: l, style: { minWidth: 62, borderRadius: 14, paddingVertical: 7, paddingHorizontal: 10, alignItems: 'center', backgroundColor: light ? 'rgba(255,255,255,0.16)' : t.bg } },
+        react_1.default.createElement(kit_1.T, { kind: "title", raw: true, color: light ? '#FFFFFF' : t.ink }, String(n)),
+        react_1.default.createElement(kit_1.T, { kind: "small", color: light ? '#FFFFFF' : t.sub }, l))));
+}
+/** El plan te acompaña: qué sigue, cuánto falta y cómo llegar. */
+function Vivo() {
+    const { id } = (0, expo_router_1.useLocalSearchParams)(), { t, findPlan, live, setLive, putPlan, isSaved, toggleSaved, reviews, review } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)();
+    const raw = findPlan(id), [now, setNow] = (0, react_1.useState)(() => new Date()), [see, setSee] = (0, react_1.useState)(null), [story, setStory] = (0, react_1.useState)(false);
+    (0, react_1.useEffect)(() => { const k = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(k); }, []);
+    if (!raw || !raw.stops.length)
+        return react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg } },
+            react_1.default.createElement(kit_1.Header, { title: "Tu salida", onBack: () => router.navigate('/planes') }),
+            react_1.default.createElement(react_native_1.View, { style: { padding: 24, gap: 16 } },
+                react_1.default.createElement(kit_1.T, { kind: "head" }, "Este plan ya no est\u00E1 aqu\u00ED"),
+                react_1.default.createElement(kit_1.Btn, { title: "Ver mis planes", onPress: () => router.navigate('/planes') })));
+    const l = live[id] ?? live_1.LIVE0, plan = (0, live_1.shifted)(raw, l.shift), x = (0, live_1.phase)(plan, l, now), s = plan.stops[x.i], p = (0, catalog_1.placeById)(s.placeId), late = (0, live_1.lateBy)(plan, l, now), next = plan.stops[x.i + 1], past = x.phase !== 'fin' && (0, live_1.minuteOf)(now, raw.request.date) > plan.end + 240, loose = !raw.stops.some((q) => q.placeId.startsWith('ev:'));
+    const redo = () => { const date = (0, engine_1.dateFor)('finde'), p2 = { ...(0, engine_1.reflow)(raw, raw.stops, { ...raw.request, when: 'finde', date }), id: `${raw.id.slice(0, 60)}-otra-${date}` }; putPlan(p2); router.push(`/plan/${p2.id}`); };
+    const save = (v) => { if (!isSaved(raw.id)) {
+        putPlan(raw);
+        toggleSaved(raw);
+    } setLive(id, v); };
+    const arrive = () => { (0, net_1.track)('vivo_llegue', { parada: x.i + 1 }); save({ ...l, at: true }); };
+    const go = () => { const done = l.done + 1; save({ ...l, at: false, done }); if (done >= plan.stops.length) {
+        (0, motion_1.party)();
+        (0, net_1.track)('vivo_fin', { paradas: done });
+    } };
+    const head = x.phase === 'fin' ? '¡Salida completa!' : x.phase === 'aqui' ? 'Parada en curso' : x.phase === 'antes' ? 'Ya casi es el día' : late ? 'Con retraso' : l.done ? 'Sigue' : x.mins > 20 ? 'Es hoy' : 'Hora de salir';
+    return (react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg } },
+        react_1.default.createElement(kit_1.Header, { title: "Tu salida", onBack: () => router.back() }),
+        react_1.default.createElement(react_native_1.ScrollView, { style: { flex: 1 }, contentContainerStyle: { padding: 20, paddingTop: 4, paddingBottom: 32, gap: 20 } },
+            react_1.default.createElement(react_native_1.View, { accessibilityLabel: (0, i18n_1.tr)(`${Math.min(l.done, plan.stops.length)} de ${plan.stops.length} paradas`), style: { flexDirection: 'row', alignItems: 'center' } }, plan.stops.map((q, k) => { const ok = k < l.done, on = k === l.done; return react_1.default.createElement(react_native_1.View, { key: q.placeId, style: { flexDirection: 'row', alignItems: 'center', flexGrow: k ? 1 : 0 } },
+                k ? react_1.default.createElement(react_native_1.View, { style: { flex: 1, height: 4, backgroundColor: ok || on ? t.route : t.line } }) : null,
+                react_1.default.createElement(Dot, { on: on, ok: ok, n: k + 1 })); })),
+            x.phase === 'fin' ? react_1.default.createElement(react_1.default.Fragment, null,
+                react_1.default.createElement(deco_1.Title, { spark: true }, head),
+                react_1.default.createElement(kit_1.T, { color: t.sub }, "Califica los lugares y presume la salida."),
+                plan.stops.map((q, k) => react_1.default.createElement(motion_1.Reveal, { key: q.placeId, i: k },
+                    react_1.default.createElement(react_native_1.View, { style: [(0, kit_1.card)(t), { padding: 16, gap: 8, alignItems: 'center' }] },
+                        react_1.default.createElement(kit_1.T, { kind: "label", raw: true, center: true, style: { fontFamily: tokens_1.FONT.strong } }, (0, catalog_1.placeById)(q.placeId).name),
+                        react_1.default.createElement(photo_1.Stars, { value: reviews[q.placeId]?.stars ?? 0, onPick: (n) => review(q.placeId, { stars: n, note: reviews[q.placeId]?.note ?? '', date: (0, format_2.isoDate)(now) }) })))),
+                (0, story_1.canStory)() ? react_1.default.createElement(kit_1.Btn, { title: "Video para TikTok e historias", icon: "spark", tone: "sun", style: { minHeight: 60 }, onPress: () => setStory(true) }) : null,
+                react_1.default.createElement(kit_1.Btn, { title: "Armar otra salida", after: "arrow", onPress: () => router.navigate('/crear') }),
+                react_1.default.createElement(kit_1.Btn, { title: "Empezar de nuevo", tone: "quiet", onPress: () => setLive(id, null) })) : react_1.default.createElement(react_1.default.Fragment, null,
+                react_1.default.createElement(react_native_1.View, { style: { borderRadius: 30, overflow: 'hidden', minHeight: 430, justifyContent: 'flex-end', backgroundColor: '#0B0D1C' } },
+                    react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } },
+                        react_1.default.createElement(photo_1.Pic, { id: p.id })),
+                    react_1.default.createElement(photo_1.Shade, { from: 0.38, to: 0.97 }),
+                    react_1.default.createElement(photo_1.Illus, { id: p.id }),
+                    react_1.default.createElement(react_native_1.View, { style: { padding: 20, gap: 10 } },
+                        react_1.default.createElement(kit_1.T, { kind: "label", color: "#FECC06", style: { fontFamily: tokens_1.FONT.strong } }, past ? 'Este plan ya pasó' : head),
+                        react_1.default.createElement(deco_1.Title, { size: 32, color: "#FFFFFF", raw: true }, p.name),
+                        past ? react_1.default.createElement(kit_1.T, { color: "#FFFFFF" }, loose ? 'Puedes repetirlo el sábado: revisamos que todo abra ese día.' : 'Era una función con fecha: arma otra salida.') : x.phase === 'antes' ? react_1.default.createElement(react_1.default.Fragment, null,
+                            react_1.default.createElement(kit_1.T, { color: "#FFFFFF" }, `${(0, format_1.capital)((0, format_1.longDate)(plan.request.date))}, salida a las ${(0, format_1.clock)(s.start - s.legMins)}`),
+                            react_1.default.createElement(Countdown, { mins: x.mins, light: true }))
+                            : x.phase === 'camino' ? react_1.default.createElement(react_1.default.Fragment, null,
+                                react_1.default.createElement(kit_1.T, { color: "#FFFFFF" }, x.mins > 0 ? `Hay que salir en ${(0, format_1.span)(x.mins)} para llegar a las ${(0, format_1.clock)(s.start)}` : x.mins > -6 ? `Hay que salir ya: son ${s.legMins} min de camino` : `Retraso de ${(0, format_1.span)(-x.mins)}`),
+                                l.done ? null : react_1.default.createElement(kit_1.T, { kind: "small", color: "#E6E8F5" }, `Desde ${catalog_1.ZONES[plan.request.zone].ref}`))
+                                : react_1.default.createElement(kit_1.T, { color: "#FFFFFF" }, x.mins > 0 ? next ? `Quedan ${(0, format_1.span)(x.mins)} aquí` : `Quedan ${(0, format_1.span)(x.mins)} en la última parada` : next ? 'Ya es hora de ir a la siguiente parada' : 'Ya es hora de cerrar la salida'),
+                        react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 10, paddingTop: 4 } }, past ? react_1.default.createElement(kit_1.Btn, { title: loose ? 'Repetirlo el sábado' : 'Armar otra salida', tone: "sun", style: { flex: 1 }, onPress: loose ? redo : () => router.navigate('/crear') }) : x.phase === 'aqui' ? react_1.default.createElement(kit_1.Btn, { title: next ? 'Siguiente parada' : 'Terminar la salida', tone: "sun", after: next ? 'arrow' : 'check', style: { flex: 1, minHeight: 60 }, onPress: go }) : react_1.default.createElement(react_1.default.Fragment, null,
+                            react_1.default.createElement(kit_1.Btn, { title: "C\u00F3mo llegar", icon: "route", tone: "sun", style: { flex: 1.2, minHeight: 60, paddingHorizontal: 10 }, onPress: () => (0, kit_1.open)((0, links_1.legUrl)(plan, x.i)) }),
+                            x.phase === 'camino' ? react_1.default.createElement(kit_1.Btn, { title: "Ya llegu\u00E9", icon: "check", tone: "light", style: { flex: 1, minHeight: 60, paddingHorizontal: 10 }, onPress: arrive }) : null)))),
+                late && !past ? react_1.default.createElement(motion_1.Reveal, null,
+                    react_1.default.createElement(react_native_1.View, { style: { backgroundColor: t.sun, borderRadius: tokens_1.RADIUS.m, padding: 16, gap: 10 } },
+                        react_1.default.createElement(kit_1.T, { kind: "label", color: t.onSun }, `Recorremos todo ${(0, format_1.span)(late)} y revisamos que los lugares sigan abiertos.`),
+                        react_1.default.createElement(kit_1.Btn, { title: "Recorrer horarios", tone: "light", onPress: () => save({ ...l, shift: l.shift + late }) }))) : null,
+                plan.issues.length && !past ? react_1.default.createElement(react_native_1.View, { accessibilityLiveRegion: "polite", style: { backgroundColor: t.warnBg, borderRadius: tokens_1.RADIUS.m, padding: 16, gap: 4 } }, plan.issues.map((w) => react_1.default.createElement(kit_1.T, { key: w, color: t.warnInk }, w))) : null,
+                react_1.default.createElement(react_native_1.View, { style: [(0, kit_1.card)(t), { padding: 16, gap: 4 }] },
+                    react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Consejo"),
+                    react_1.default.createElement(kit_1.T, null, p.tip),
+                    react_1.default.createElement(kit_1.Tap, { onPress: () => setSee(p.id), label: "Ver horario y detalles", style: { minHeight: 44, justifyContent: 'center' } },
+                        react_1.default.createElement(kit_1.T, { kind: "label", color: t.primary, style: { fontFamily: tokens_1.FONT.strong } }, "Ver horario y detalles"))),
+                react_1.default.createElement(PlanMap_1.PlanMap, { start: catalog_1.ZONES[plan.request.zone], points: plan.stops.map((q) => (0, catalog_1.placeById)(q.placeId)), onPick: setSee }),
+                react_1.default.createElement(react_native_1.View, { style: { gap: 8 } }, plan.stops.map((q, k) => react_1.default.createElement(kit_1.Tap, { key: q.placeId, onPress: () => setSee(q.placeId), label: (0, catalog_1.placeById)(q.placeId).name, style: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, opacity: k < l.done ? 0.55 : 1 } },
+                    react_1.default.createElement(react_native_1.View, { style: { width: 24, alignItems: 'center' } },
+                        react_1.default.createElement(kit_1.Icon, { name: k < l.done ? 'check' : 'pin', color: k === l.done ? t.route : t.sub, size: 21 })),
+                    react_1.default.createElement(kit_1.T, { raw: true, style: { flex: 1, ...(k === l.done ? { fontFamily: tokens_1.FONT.strong } : {}) } }, (0, catalog_1.placeById)(q.placeId).name),
+                    react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.sub }, (0, format_1.clock)(q.start))))))),
+        react_1.default.createElement(places_1.PlaceSheet, { id: see, onClose: () => setSee(null) }),
+        x.phase === 'fin' ? react_1.default.createElement(Invite_1.Story, { plan: raw, open: story, onClose: () => setStory(false) }) : null));
+}
+function Dot({ on, ok, n }) {
+    const { t } = (0, store_1.useStore)(), face = react_1.default.createElement(react_native_1.View, { style: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: ok || on ? t.route : t.card, borderWidth: 2, borderColor: ok || on ? t.route : t.line } }, ok ? react_1.default.createElement(kit_1.Icon, { name: "check", color: "#FFFFFF", size: 18 }) : react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: on ? '#FFFFFF' : t.sub, style: { fontFamily: tokens_1.FONT.strong } }, String(n)));
+    return on ? react_1.default.createElement(motion_1.Pulse, { color: t.route, size: 32 }, face) : face;
+}
+
+},
+"apps/mobile/src/ui/Invite.js":(module,exports,require)=>{"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.inviteText = void 0;
+exports.InviteCard = InviteCard;
+exports.Invite = Invite;
+exports.Story = Story;
+const expo_router_1 = require("expo-router");
+const react_1 = __importStar(require("react"));
+const react_native_1 = require("react-native");
+const group_1 = require("apps/mobile/src/core/group.js");
+const format_1 = require("apps/mobile/src/core/format.js");
+const links_1 = require("apps/mobile/src/core/links.js");
+const net_1 = require("apps/mobile/src/core/net.js");
+const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const occasion_1 = require("apps/mobile/src/core/occasion.js");
+const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const store_1 = require("apps/mobile/src/state/store.js");
+const notice_1 = require("apps/mobile/src/state/notice.js");
+const kit_1 = require("apps/mobile/src/ui/kit.js");
+const story_1 = require("apps/mobile/src/ui/story.js");
+const copy_1 = require("apps/mobile/src/ui/copy.js");
+const deco_1 = require("apps/mobile/src/ui/deco.js");
+const hero_1 = require("apps/mobile/src/ui/hero.js");
+const motion_1 = require("apps/mobile/src/ui/motion.js");
+/** Texto de WhatsApp. Con ocasión o mensaje propio, abre con eso. */
+const inviteText = (title, date, id, d = {}) => {
+    const open = d.note || (d.theme ? `${(0, i18n_1.tr)((0, occasion_1.occasion)(d.theme).hello)}.` : (0, i18n_1.tr)('¿Te late?')), what = d.many ? (0, i18n_1.tr)(`Escoge entre ${d.many} planes`) : (0, i18n_1.tr)(title);
+    return `${open}${/[.!?…]$/.test(open) ? '' : '.'} ${what}, ${(0, format_1.longDate)(date)}. ${(0, i18n_1.tr)('Vota y dime si vas')}: ${(0, group_1.groupLink)(id, d.slug)}`;
+};
+exports.inviteText = inviteText;
+/** Invitación en chico: así la ve quien abre el enlace. */
+function InviteCard({ by, theme, note, what, when }) {
+    const o = (0, occasion_1.occasion)(theme);
+    return (react_1.default.createElement(react_native_1.View, { style: { backgroundColor: o.bg, borderRadius: tokens_1.RADIUS.l, padding: 18, paddingRight: 104, gap: 4, overflow: 'hidden', minHeight: 132, justifyContent: 'center' } },
+        react_1.default.createElement(kit_1.T, { kind: "small", color: o.ink, style: { fontFamily: tokens_1.FONT.strong } }, by ? `${by} te invita` : 'Tú invitas'),
+        react_1.default.createElement(kit_1.T, { kind: "title", color: o.ink }, o.hello),
+        note ? react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: o.ink, lines: 3 }, note) : null,
+        react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: o.ink, lines: 3, style: { fontFamily: tokens_1.FONT.strong, paddingTop: 2 } }, `${what}, ${when}`),
+        react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', right: 4, bottom: 8 } },
+            react_1.default.createElement(deco_1.Sway, { deg: 5 },
+                react_1.default.createElement(deco_1.Sticker, { id: o.art, size: 96 })))));
+}
+/** Nombre, ocasión, mensaje y dirección del enlace. Con varios planes se vota por el plan completo. */
+function Invite({ plan, plans, open, onClose }) {
+    const { t, name, setName, secret, addGroup } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), [busy, setBusy] = (0, react_1.useState)(false), [err, setErr] = (0, react_1.useState)(''), [id, setId] = (0, react_1.useState)(null);
+    const list = plans ?? (plan ? [plan] : []), first = list[0], many = list.length > 1, [theme, setTheme] = (0, react_1.useState)('amigos'), [own, setOwn] = (0, react_1.useState)(null), [path, setPath] = (0, react_1.useState)(null);
+    const o = (0, occasion_1.occasion)(theme), note = own ?? (0, i18n_1.tr)(o.note), slug = (0, occasion_1.slugify)(path ?? `${(0, i18n_1.getLang)() === 'es' ? o.slug : (0, i18n_1.tr)(o.label)} ${name}`), dress = { theme, ...(note.trim() ? { note: note.trim() } : {}), ...(slug ? { slug } : {}) };
+    (0, react_1.useEffect)(() => { setId(null); setErr(''); }, [plan, open]);
+    const title = many ? (0, i18n_1.tr)(`Escoge entre ${list.length} planes`) : (0, i18n_1.tr)(first.title), text = id ? (0, exports.inviteText)(first.title, first.request.date, id, { ...dress, ...(many ? { many: list.length } : {}) }) : '';
+    const make = async () => {
+        setBusy(true);
+        setErr('');
+        const r = await (0, group_1.createGroup)(list, name.trim(), secret, dress);
+        setBusy(false);
+        if ((0, net_1.failed)(r)) {
+            setErr(r.error);
+            return;
+        }
+        (0, net_1.track)('grupo_creado', { paradas: first.stops.length, planes: list.length, ocasion: theme });
+        setId(r.id);
+        (0, motion_1.party)();
+        addGroup({ id: r.id, title: many ? `Duelo de ${list.length} planes` : first.title, date: first.request.date, mine: true, ...(slug ? { slug } : {}) });
+    };
+    const field = { minHeight: 54, borderRadius: tokens_1.RADIUS.m, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, paddingHorizontal: 16, paddingVertical: 14, fontFamily: tokens_1.FONT.body, fontSize: 17, color: t.ink };
+    return (react_1.default.createElement(kit_1.Sheet, { open: open, onClose: onClose, title: id ? 'Tu enlace está listo' : 'Que voten tus amigos' }, id ? react_1.default.createElement(react_1.default.Fragment, null,
+        react_1.default.createElement(InviteCard, { by: name.trim(), theme: theme, note: note, what: title, when: (0, format_1.longDate)(first.request.date) }),
+        react_1.default.createElement(kit_1.T, { color: t.sub }, "Quien lo abra vota y dice si va. No necesita descargar nada ni crear una cuenta."),
+        react_1.default.createElement(react_native_1.View, { style: { borderRadius: tokens_1.RADIUS.m, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, padding: 16 } },
+            react_1.default.createElement(kit_1.T, { kind: "label", raw: true }, (0, group_1.groupLink)(id, slug).replace('https://', ''))),
+        react_1.default.createElement(kit_1.Btn, { title: "Mandar por WhatsApp", icon: "share", onPress: () => { (0, net_1.track)('grupo_whatsapp'); (0, kit_1.open)((0, links_1.whatsappUrl)(text)); } }),
+        react_1.default.createElement(kit_1.Btn, { title: "Copiar enlace", tone: "quiet", onPress: () => void (0, copy_1.copyText)((0, group_1.groupLink)(id, slug)).then((ok) => (0, notice_1.notify)({ text: ok ? 'Enlace copiado' : 'No se pudo copiar. Mantén presionado el enlace.' })) }),
+        react_1.default.createElement(kit_1.Btn, { title: "Ver la votaci\u00F3n", tone: "sun", after: "arrow", onPress: () => { onClose(); router.push(`/grupo/${id}`); } })) : react_1.default.createElement(react_1.default.Fragment, null,
+        react_1.default.createElement(kit_1.T, { color: t.sub }, many ? 'Cada quien vota por su plan favorito y dice si va. Gana el más votado.' : 'Cada quien elige entre tu parada y otras opciones cercanas, o propone la suya. El plan se queda con lo más votado.'),
+        react_1.default.createElement(react_native_1.TextInput, { value: name, onChangeText: setName, maxLength: 24, accessibilityLabel: (0, i18n_1.tr)('Tu nombre'), placeholder: (0, i18n_1.tr)('Tu nombre'), placeholderTextColor: t.sub, style: field }),
+        react_1.default.createElement(kit_1.T, { kind: "label", style: { fontFamily: tokens_1.FONT.strong } }, "\u00BFCu\u00E1l es la ocasi\u00F3n?"),
+        react_1.default.createElement(react_native_1.ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, style: { marginHorizontal: -24 }, contentContainerStyle: { paddingHorizontal: 24, gap: 10, paddingVertical: 4 } }, occasion_1.OCCASIONS.map((x) => react_1.default.createElement(kit_1.Tap, { key: x.id, role: "radio", selected: theme === x.id, label: x.label, onPress: () => setTheme(x.id), style: { width: 104, height: 118, borderRadius: tokens_1.RADIUS.m, backgroundColor: x.bg, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 9, borderWidth: 3, borderColor: theme === x.id ? t.route : x.bg } },
+            react_1.default.createElement(deco_1.Sticker, { id: x.art, size: 68 }),
+            react_1.default.createElement(kit_1.T, { kind: "small", center: true, lines: 1, color: x.ink, style: { fontFamily: tokens_1.FONT.strong, fontSize: 13, lineHeight: 18 } }, x.label),
+            theme === x.id ? react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', right: 5, top: 5, width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' } },
+                react_1.default.createElement(kit_1.Icon, { name: "check", size: 16, color: "#11142D" })) : null))),
+        react_1.default.createElement(react_native_1.TextInput, { value: note, onChangeText: setOwn, maxLength: 90, multiline: true, accessibilityLabel: (0, i18n_1.tr)('Tu mensaje'), placeholder: (0, i18n_1.tr)('Tu mensaje'), placeholderTextColor: t.sub, style: { ...field, minHeight: 76 } }),
+        react_1.default.createElement(react_native_1.View, { style: { gap: 6 } },
+            react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Personaliza la direcci\u00F3n"),
+            react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', borderRadius: tokens_1.RADIUS.m, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, paddingLeft: 16 } },
+                react_1.default.createElement(kit_1.T, { kind: "label", raw: true, color: t.sub }, "\u2026/g/"),
+                react_1.default.createElement(react_native_1.TextInput, { value: path ?? slug, onChangeText: setPath, maxLength: 32, autoCapitalize: "none", accessibilityLabel: (0, i18n_1.tr)('Personaliza la dirección'), style: { flex: 1, minWidth: 0, minHeight: 54, fontFamily: tokens_1.FONT.label, fontSize: 17, color: t.ink, paddingRight: 12 } }))),
+        react_1.default.createElement(InviteCard, { by: name.trim(), theme: theme, note: note, what: title, when: (0, format_1.longDate)(first.request.date) }),
+        err ? react_1.default.createElement(kit_1.T, { color: t.warnInk, style: { backgroundColor: t.warnBg, padding: 12, borderRadius: tokens_1.RADIUS.m } }, err) : null,
+        react_1.default.createElement(kit_1.Btn, { title: busy ? 'Creando tu enlace' : 'Crear enlace', disabled: busy || !name.trim(), onPress: () => void make() }),
+        react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Quien tenga el enlace ve los nombres y votos. Se borra solo a los 90 d\u00EDas."))));
+}
+/** Imagen y video para historias. El video se arma en el teléfono: no se sube nada. */
+function Story({ plan, open, onClose }) {
+    const { t } = (0, store_1.useStore)(), [img, setImg] = (0, react_1.useState)(null), [url, setUrl] = (0, react_1.useState)(''), [err, setErr] = (0, react_1.useState)(false), last = (0, react_1.useRef)(''), stop = (0, react_1.useRef)(false);
+    const [film, setFilm] = (0, react_1.useState)(null), [filmUrl, setFilmUrl] = (0, react_1.useState)(''), [pct, setPct] = (0, react_1.useState)(null), head = (0, i18n_1.tr)(plan.id.startsWith('act-') ? plan.title : (0, hero_1.outing)(plan));
+    (0, react_1.useEffect)(() => {
+        if (!open || !(0, story_1.canStory)())
+            return;
+        let on = true;
+        stop.current = false;
+        setErr(false);
+        setImg(null);
+        setUrl('');
+        setFilm(null);
+        setFilmUrl('');
+        setPct(null);
+        void (0, story_1.drawStory)(plan, head).then((b) => { if (!on)
+            return; if (!b) {
+            setErr(true);
+            return;
+        } if (last.current)
+            URL.revokeObjectURL(last.current); last.current = URL.createObjectURL(b); setUrl(last.current); setImg(b); }).catch(() => { if (on)
+            setErr(true); });
+        return () => { on = false; stop.current = true; };
+    }, [open, plan]);
+    (0, react_1.useEffect)(() => () => { if (filmUrl)
+        URL.revokeObjectURL(filmUrl); }, [filmUrl]);
+    const shoot = async () => { setPct(0); (0, net_1.track)('video'); const b = await (0, story_1.filmStory)(plan, head, (n) => setPct(n), () => stop.current).catch(() => null); if (stop.current)
+        return; setPct(null); if (!b) {
+        (0, notice_1.notify)({ text: 'Este navegador no pudo crear el video. Usa la imagen.' });
+        return;
+    } setFilm(b); setFilmUrl(URL.createObjectURL(b)); (0, motion_1.party)(); };
+    const mp4 = film?.type.includes('mp4'), send = (b) => void (0, story_1.shareImage)(b, `${(0, i18n_1.tr)(plan.title)} · queplan-app.vercel.app`).then((r) => { if (r === 'descargada')
+        (0, notice_1.notify)({ text: b === film ? 'Video guardado en tus descargas' : 'Imagen guardada en tus descargas' }); });
+    return (react_1.default.createElement(kit_1.Sheet, { open: open, onClose: onClose, title: "Para tus historias" },
+        react_1.default.createElement(react_native_1.View, { style: { alignItems: 'center' } }, filmUrl ? react_1.default.createElement('video', { src: filmUrl, autoPlay: true, loop: true, muted: true, playsInline: true, controls: true, 'aria-label': (0, i18n_1.tr)('Video de tu plan'), style: { width: 216, height: 384, borderRadius: 18, background: '#11142D' } }) : url ? react_1.default.createElement(react_native_1.Image, { source: { uri: url }, accessibilityLabel: (0, i18n_1.tr)('Imagen de tu plan'), resizeMode: "contain", style: { width: 216, height: 384, borderRadius: tokens_1.RADIUS.m } }) : react_1.default.createElement(react_native_1.View, { style: { width: 216, height: 384, borderRadius: tokens_1.RADIUS.m, backgroundColor: '#11142D', alignItems: 'center', justifyContent: 'center', padding: 20 } },
+            react_1.default.createElement(kit_1.T, { center: true, color: "#FFFFFF" }, err ? 'No se pudo crear la imagen en este navegador.' : 'Dibujando tu plan'))),
+        film ? react_1.default.createElement(react_1.default.Fragment, null,
+            react_1.default.createElement(kit_1.Btn, { title: "Compartir video", icon: "share", tone: "sun", onPress: () => send(film) }),
+            react_1.default.createElement(kit_1.Btn, { title: "Guardar video", tone: "quiet", onPress: () => (0, story_1.saveImage)(film) }),
+            mp4 ? null : react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Tu navegador lo guarda en formato WebM. Si Instagram no lo acepta, usa la imagen."))
+            : (0, story_1.canVideo)() ? pct === null ? react_1.default.createElement(kit_1.Btn, { title: "Crear video animado", icon: "spark", tone: "sun", disabled: !img, onPress: () => void shoot() }) : react_1.default.createElement(react_native_1.View, { accessibilityLiveRegion: "polite", style: { gap: 8, paddingVertical: 8 } },
+                react_1.default.createElement(react_native_1.View, { style: { height: 10, borderRadius: 5, backgroundColor: t.line, overflow: 'hidden' } },
+                    react_1.default.createElement(react_native_1.View, { style: { height: 10, width: `${pct}%`, backgroundColor: t.route } })),
+                react_1.default.createElement(kit_1.T, { kind: "small", center: true, color: t.sub }, `Grabando tu video: ${pct}%. No cierres esta pantalla.`)) : null,
+        react_1.default.createElement(kit_1.Btn, { title: "Compartir imagen", icon: "share", tone: film ? 'quiet' : 'primary', disabled: !img, onPress: () => { if (!img)
+                return; (0, net_1.track)('historia'); send(img); } }),
+        react_1.default.createElement(kit_1.Btn, { title: "Guardar imagen", tone: "quiet", disabled: !img, onPress: () => { if (img)
+                (0, story_1.saveImage)(img); } }),
+        react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Medida vertical para Instagram, TikTok y estados de WhatsApp. Lleva el cr\u00E9dito de las fotos. El video va sin m\u00FAsica: ponle la que est\u00E9 de moda.")));
+}
+
+},
+"apps/mobile/src/core/group.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.closeGroup = exports.sendVote = exports.readGroup = exports.createGroup = exports.groupLink = exports.duel = exports.known = void 0;
+exports.compact = compact;
+exports.tally = tally;
+exports.winners = winners;
+exports.groupPlan = groupPlan;
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const engine_1 = require("apps/mobile/src/core/engine.js");
+const net_1 = require("apps/mobile/src/core/net.js");
+/** Lo que se manda: paradas, dos opciones por parada y las condiciones. Ni ubicación ni datos de la persona. */
+function compact(p, withAlts = true) {
+    const r = p.request, used = new Set(p.stops.map((s) => s.placeId));
+    const stops = p.stops.map((s, i) => {
+        const fixed = s.placeId.startsWith('ev:'), cat = (0, catalog_1.placeById)(s.placeId).cat;
+        const alts = fixed || !withAlts ? [] : (0, engine_1.alternatives)(p, i).filter((a) => !a.plan.issues.length && !used.has(a.place.id)).sort((a, b) => Number(b.place.cat === cat) - Number(a.place.cat === cat)).slice(0, 2).map((a) => a.place.id);
+        alts.forEach((x) => used.add(x));
+        return { id: s.placeId, alts, ...(fixed ? { fixed } : {}), ...(s.mins ? { mins: s.mins } : {}) };
+    });
+    return { title: p.title, stops, date: r.date, start: r.start, people: r.people, zone: r.zone, transport: r.transport, company: r.company, budget: r.budget, budgetMode: r.budgetMode, ...(r.foreign ? { foreign: true } : {}) };
+}
+const known = (g) => (g.options ?? [g.plan]).every((q) => q.stops.every((s) => (0, catalog_1.hasPlace)(s.id)));
+exports.known = known;
+/** Votos de cada plan en un duelo. */
+const duel = (g) => (g.options ?? []).map((_, i) => g.votes.filter((v) => v.going !== 'no' && v.picks[0] === String(i)).length);
+exports.duel = duel;
+/** Votos de cada opción en la parada i. Cuenta a quien va o quizá va; quien no va no decide. */
+function tally(g, i) {
+    const s = g.plan.stops[i], count = new Map([s.id, ...s.alts].map((x) => [x, 0]));
+    for (const v of g.votes)
+        if (v.going !== 'no') {
+            const x = v.picks[i];
+            if (x && (0, catalog_1.hasPlace)(x))
+                count.set(x, (count.get(x) ?? 0) + 1);
+        }
+    return [...count].filter(([id]) => (0, catalog_1.hasPlace)(id)).map(([id, n]) => ({ id, n }));
+}
+/** Lo que va ganando. Empate: gana la propuesta original. Un lugar no puede ganar dos paradas. */
+function winners(g) {
+    if (g.closed)
+        return g.closed;
+    if (g.options) {
+        const n = (0, exports.duel)(g);
+        return [String(n.indexOf(Math.max(...n)))];
+    }
+    const taken = new Set();
+    return g.plan.stops.map((s, i) => { const best = tally(g, i).filter((x) => !taken.has(x.id)).reduce((a, b) => (b.n > a.n ? b : a), { id: s.id, n: -1 }); taken.add(best.id); return best.id; });
+}
+/** Plan completo con esas paradas, calculado con el mismo motor de horarios y costos. */
+function groupPlan(g, picks = winners(g)) {
+    const q = g.options ? g.options[Number(picks[0])] ?? g.plan : g.plan;
+    if (g.options)
+        picks = q.stops.map((s) => s.id);
+    const yes = g.votes.filter((v) => v.going === 'si').length, r = { zone: q.zone, company: q.company, people: Math.max(1, g.votes.length > 1 ? yes : q.people), when: 'finde', date: q.date, start: q.start, minutes: 900, budget: q.budget, budgetMode: q.budgetMode, maxKm: 10, transport: q.transport, style: 'libre', interests: [], accessible: false, vegetarian: false, rain: false, ...(q.foreign ? { foreign: true } : {}) };
+    return { ...(0, engine_1.reflow)((0, engine_1.emptyPlan)(r, ''), picks.map((placeId, i) => ({ placeId, locked: false, ...(q.stops[i]?.mins && q.stops[i]?.id === placeId ? { mins: q.stops[i].mins } : {}) }))), id: `grupo-${g.id}`, title: q.title };
+}
+const groupLink = (id, slug) => `${net_1.SITE}/g/${slug ? `${slug}-` : ''}${id}`;
+exports.groupLink = groupLink;
+const createGroup = (ps, name, secret, dress = {}) => (0, net_1.call)('grupo', { secret, body: { do: 'crear', name, plan: compact(ps[0], ps.length < 2), ...(ps.length > 1 ? { options: ps.slice(0, 4).map((p) => compact(p, false)) } : {}), ...dress } });
+exports.createGroup = createGroup;
+const readGroup = (id, secret) => (0, net_1.call)(`grupo?id=${encodeURIComponent(id)}`, { secret });
+exports.readGroup = readGroup;
+const sendVote = (id, secret, name, going, picks) => (0, net_1.call)('grupo', { secret, body: { do: 'votar', id, name, going, picks } });
+exports.sendVote = sendVote;
+const closeGroup = (id, secret, picks) => (0, net_1.call)('grupo', { secret, body: { do: 'cerrar', id, picks } });
+exports.closeGroup = closeGroup;
+
+},
+"apps/mobile/src/core/occasion.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.slugify = exports.occasion = exports.OCCASIONS = void 0;
+exports.OCCASIONS = [
+    { id: 'amigos', label: 'Con amigos', hello: 'Hay plan', note: 'Ya toca vernos. ¿Le entran?', slug: 'plan', bg: '#272FDA', ink: '#FFFFFF', art: 'av_amigos' },
+    { id: 'cumple', label: 'Cumpleaños', hello: 'Es mi cumple', note: 'Ven a festejar conmigo', slug: 'cumple', bg: '#C90E52', ink: '#FFFFFF', art: 'disco' },
+    { id: 'cita', label: 'Una cita', hello: 'Tengo una idea', note: 'Tú y yo. Escoge lo que se te antoje', slug: 'cita', bg: '#5E2A99', ink: '#FFFFFF', art: 'av_cita' },
+    { id: 'familia', label: 'En familia', hello: 'Salida familiar', note: 'Escojan, que esta vez vamos todos', slug: 'familia', bg: '#005C4B', ink: '#FFFFFF', art: 'av_familia' },
+    { id: 'festejo', label: 'Hay que celebrar', hello: 'Hay que celebrar', note: 'La ocasión lo merece', slug: 'festejo', bg: '#FECC06', ink: '#11142D', art: 'trago' },
+    { id: 'despedida', label: 'Despedida', hello: 'La última y nos vamos', note: 'Antes de que se vaya, una salida más', slug: 'despedida', bg: '#11142D', ink: '#FFFFFF', art: 'globo' },
+];
+const occasion = (id) => exports.OCCASIONS.find((o) => o.id === id) ?? exports.OCCASIONS[0];
+exports.occasion = occasion;
+/** «Cumple de Ana» → cumple-de-ana. Solo letras, números y guiones. */
+const slugify = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32).replace(/-+$/, '');
+exports.slugify = slugify;
+
+},
+"apps/mobile/src/ui/story.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.canVideo = exports.canStory = void 0;
+exports.drawStory = drawStory;
+exports.filmStory = filmStory;
+exports.shareImage = shareImage;
+exports.saveImage = saveImage;
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const format_1 = require("apps/mobile/src/core/format.js");
+const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const art_1 = require("apps/mobile/src/design/art.js");
+const photos_1 = require("apps/mobile/src/design/photos.js");
+const stickers_1 = require("apps/mobile/src/design/stickers.js");
+const qpaths_1 = require("apps/mobile/src/design/qpaths.js");
+const cover_1 = require("apps/mobile/src/ui/cover.js");
+const photo_1 = require("apps/mobile/src/ui/photo.js");
+/** Imagen vertical de 1080 × 1920 para historias, TikTok y estados. Se dibuja en el teléfono: no se sube nada. Solo en la web. */
+const W = 1080, H = 1920, load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+const srcOf = (id) => { const a = (0, photo_1.ambientOf)(id), p = a ? null : (0, photos_1.photo)(id.startsWith('ev:') ? (0, catalog_1.placeById)(id).photo ?? '' : id); return (a ? stickers_1.AMB[a] : p?.img) ?? null; };
+const COLORS = ['#272FDA', '#C90E52', '#005C4B', '#5E2A99', '#A3340B'];
+const canStory = () => typeof document !== 'undefined' && !!document.createElement;
+exports.canStory = canStory;
+function cover(c, i, x, y, w, h) { const k = Math.max(w / i.naturalWidth, h / i.naturalHeight), sw = w / k, sh = h / k; c.drawImage(i, (i.naturalWidth - sw) / 2, (i.naturalHeight - sh) / 2, sw, sh, x, y, w, h); }
+function round(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
+function wrap(c, s, w, max) {
+    const out = [];
+    let line = '';
+    for (const word of s.split(' ')) {
+        const t = line ? `${line} ${word}` : word;
+        if (c.measureText(t).width > w && line) {
+            out.push(line);
+            line = word;
+        }
+        else
+            line = t;
+    }
+    out.push(line);
+    if (out.length > max) {
+        out.length = max;
+        out[max - 1] = `${out[max - 1].replace(/[.,:]$/, '')}…`;
+    }
+    return out;
+}
+const fit = (c, s, w) => { if (c.measureText(s).width <= w)
+    return s; let t = s; while (t && c.measureText(`${t}…`).width > w)
+    t = t.slice(0, -1); return `${t.trim()}…`; };
+async function drawStory(p, head) { const cv = await storyCanvas(p, head); return cv ? new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.9)) : null; }
+async function storyCanvas(p, head) {
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    const c = cv.getContext('2d');
+    if (!c)
+        return null;
+    await Promise.all(['700 90px Poppins', '700 40px "DM Sans"', '500 40px "DM Sans"'].map((f) => document.fonts?.load(f).catch(() => undefined)));
+    const stops = p.stops.slice(0, 4), imgs = await Promise.all(stops.map((s) => { const u = srcOf(s.placeId); return u ? load(u) : null; })), logo = await load(art_1.LOGO);
+    const best = (0, cover_1.coverOf)(p), real = Math.max(stops.findIndex((s, i) => imgs[i] && s.placeId === best), -1) >= 0 ? stops.findIndex((s) => s.placeId === best) : stops.findIndex((s, i) => imgs[i] && !(0, photo_1.ambientOf)(s.placeId)), first = imgs[real < 0 ? imgs.findIndex(Boolean) : real] ?? null;
+    c.fillStyle = '#11142D';
+    c.fillRect(0, 0, W, H);
+    if (first)
+        cover(c, first, 0, 0, W, 1250);
+    const g = c.createLinearGradient(0, 0, 0, 1250);
+    g.addColorStop(0, 'rgba(11,13,28,.22)');
+    g.addColorStop(0.4, 'rgba(11,13,28,.08)');
+    g.addColorStop(0.72, 'rgba(11,13,28,.86)');
+    g.addColorStop(1, '#11142D');
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, 1251);
+    // Zona segura: las apps tapan unos 250 px arriba y 300 abajo.
+    if (logo) {
+        const lw = 300, lh = (lw * logo.naturalHeight) / logo.naturalWidth;
+        c.fillStyle = '#FEF8F0';
+        round(c, 70, 250, lw + 56, lh + 44, 34);
+        c.fill();
+        c.drawImage(logo, 98, 272, lw, lh);
+    }
+    const n = stops.length, rows = 196, top = 1560 - n * rows;
+    c.textBaseline = 'alphabetic';
+    c.font = '700 92px Poppins, sans-serif';
+    const lines = wrap(c, head, W - 140, 3), price = p.total ? `${(0, format_1.money)(Math.round(p.total / p.request.people))} ${(0, i18n_1.tr)('por persona')}` : (0, i18n_1.tr)('Gratis');
+    let y = top - 120 - (lines.length - 1) * 100;
+    c.fillStyle = '#FFFFFF';
+    for (const l of lines) {
+        c.fillText(l, 70, y);
+        y += 100;
+    }
+    c.fillStyle = '#FD1B70';
+    round(c, 70, y - 70, 230, 12, 6);
+    c.fill();
+    c.font = '500 40px "DM Sans", sans-serif';
+    c.fillStyle = '#E6E8F5';
+    c.fillText(fit(c, `${(0, format_1.capital)((0, format_1.longDate)(p.request.date))}, ${(0, i18n_1.tr)(catalog_1.ZONES[p.request.zone].name)}`, W - 140), 70, top - 22 + 10);
+    // Ruta punteada que une las paradas
+    c.strokeStyle = '#FD1B70';
+    c.lineWidth = 6;
+    c.setLineDash([14, 14]);
+    c.beginPath();
+    c.moveTo(148, top + 110);
+    c.lineTo(148, top + 110 + (n - 1) * rows);
+    c.stroke();
+    c.setLineDash([]);
+    stops.forEach((s, i) => {
+        const q = (0, catalog_1.placeById)(s.placeId), cy = top + 110 + i * rows, im = imgs[i];
+        c.save();
+        c.beginPath();
+        c.arc(148, cy, 78, 0, 7);
+        c.fillStyle = '#FFFFFF';
+        c.fill();
+        c.beginPath();
+        c.arc(148, cy, 70, 0, 7);
+        c.clip();
+        if (im)
+            cover(c, im, 78, cy - 70, 140, 140);
+        else {
+            c.fillStyle = COLORS[i % 5];
+            c.fillRect(78, cy - 70, 140, 140);
+        }
+        c.restore();
+        c.fillStyle = '#FECC06';
+        c.font = '700 34px "DM Sans", sans-serif';
+        c.fillText((0, format_1.clock)(s.start), 262, cy - 14);
+        c.fillStyle = '#FFFFFF';
+        c.font = '700 46px Poppins, sans-serif';
+        c.fillText(fit(c, q.name, W - 262 - 60), 262, cy + 42);
+    });
+    c.font = '700 46px Poppins, sans-serif';
+    const pw = c.measureText(price).width + 64;
+    c.fillStyle = '#FECC06';
+    round(c, 70, 1590, pw, 86, 43);
+    c.fill();
+    c.fillStyle = '#11142D';
+    c.fillText(price, 102, 1649);
+    c.font = '500 36px "DM Sans", sans-serif';
+    c.fillStyle = '#E6E8F5';
+    c.fillText((0, format_1.span)(p.end - p.start), 70 + pw + 30, 1646);
+    c.font = '700 38px "DM Sans", sans-serif';
+    c.fillStyle = '#FFFFFF';
+    c.fillText('queplan-app.vercel.app', 70, 1740);
+    // Crédito de las fotos con licencia, y aviso de las ilustrativas
+    const by = [...new Set(stops.flatMap((s, i) => { if (!imgs[i] || (0, photo_1.ambientOf)(s.placeId))
+            return []; const f = (0, photos_1.photo)(s.placeId.startsWith('ev:') ? (0, catalog_1.placeById)(s.placeId).photo ?? '' : s.placeId); return f ? [`${f.by} (${f.license})`] : []; }))], amb = stops.some((s) => (0, photo_1.ambientOf)(s.placeId));
+    c.font = '400 20px "DM Sans", sans-serif';
+    c.fillStyle = 'rgba(255,255,255,.62)';
+    wrap(c, `${by.length ? `${(0, i18n_1.tr)('Fotos')}: ${by.join(', ')}. ` : ''}${amb ? (0, i18n_1.tr)('Incluye imágenes ilustrativas.') : ''}`, W - 140, 3).forEach((l, i) => c.fillText(l, 70, 1790 + i * 26));
+    return cv;
+}
+/** VIDEO. El navegador graba un lienzo mientras se anima: portada, una escena por parada y el resumen. Dura de 7 a 11 segundos. */
+const TYPES = ['video/mp4;codecs=avc1.4d0028', 'video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+const typeOf = () => (typeof MediaRecorder === 'undefined' ? null : TYPES.find((x) => MediaRecorder.isTypeSupported(x)) ?? null);
+const canVideo = () => (0, exports.canStory)() && !!typeOf() && 'captureStream' in HTMLCanvasElement.prototype;
+exports.canVideo = canVideo;
+const ease = (x) => 1 - (1 - Math.max(0, Math.min(1, x))) ** 3, pop = (x) => { const k = Math.max(0, Math.min(1, x)) - 1; return 1 + 2.4 * k ** 3 + 1.4 * k ** 2; };
+const INTRO = 1.5, EACH = 1.55, LAST = 3.2;
+async function filmStory(p, head, onPct, stop) {
+    const type = typeOf(), end = await storyCanvas(p, head);
+    if (!type || !end)
+        return null;
+    const stops = p.stops.slice(0, 4), imgs = await Promise.all(stops.map((s) => { const u = srcOf(s.placeId); return u ? load(u) : null; })), logo = await load(art_1.LOGO);
+    const K = 2 / 3, cv = document.createElement('canvas');
+    cv.width = W * K;
+    cv.height = H * K;
+    const c = cv.getContext('2d');
+    c.scale(K, K);
+    c.textBaseline = 'alphabetic';
+    const total = INTRO + stops.length * EACH + LAST;
+    const scene = (i, u) => {
+        const s = stops[i], im = imgs[i], q = (0, catalog_1.placeById)(s.placeId), a = (0, photo_1.ambientOf)(s.placeId), z = 1.06 + u * 0.06, tint = COLORS[i % 5];
+        c.fillStyle = tint;
+        c.fillRect(0, 0, W, H);
+        if (im) {
+            c.save();
+            c.translate(W / 2 + (i % 2 ? 1 : -1) * (u - 0.8) * 18, H / 2);
+            c.scale(z, z);
+            cover(c, im, -W / 2, -H / 2, W, H);
+            c.restore();
+        }
+        else if (typeof Path2D !== 'undefined') {
+            const k = (1500 / 640) * z;
+            c.save();
+            c.translate(W / 2, 720);
+            c.rotate(Math.sin(u * 2) * 0.05);
+            c.scale(k, k);
+            c.translate(-650, -580);
+            c.globalAlpha = 0.28;
+            c.fillStyle = '#FFFFFF';
+            c.fill(new Path2D(qpaths_1.Q.azul), 'evenodd');
+            c.globalAlpha = 1;
+            c.fillStyle = '#FECC06';
+            c.fill(new Path2D(qpaths_1.Q.fucsia), 'evenodd');
+            c.restore();
+        }
+        const g = c.createLinearGradient(0, 700, 0, H);
+        g.addColorStop(0, 'rgba(11,13,28,0)');
+        g.addColorStop(0.55, 'rgba(11,13,28,.72)');
+        g.addColorStop(1, 'rgba(11,13,28,.94)');
+        c.fillStyle = g;
+        c.fillRect(0, 700, W, H - 700);
+        const e = pop((u - 0.12) / 0.5), y = 1240 + (1 - ease((u - 0.1) / 0.5)) * 160;
+        c.save();
+        c.translate(150, y - 80);
+        c.scale(e, e);
+        c.fillStyle = '#FD1B70';
+        c.beginPath();
+        c.arc(0, 0, 74, 0, 7);
+        c.fill();
+        c.fillStyle = '#FFFFFF';
+        c.font = '700 84px Poppins, sans-serif';
+        c.textAlign = 'center';
+        c.fillText(String(i + 1), 0, 30);
+        c.restore();
+        c.textAlign = 'left';
+        c.globalAlpha = ease((u - 0.15) / 0.35);
+        c.font = '700 48px "DM Sans", sans-serif';
+        const tw = c.measureText((0, format_1.clock)(s.start)).width + 60;
+        c.fillStyle = '#FECC06';
+        round(c, 250, y - 124, tw, 84, 42);
+        c.fill();
+        c.fillStyle = '#11142D';
+        c.fillText((0, format_1.clock)(s.start), 280, y - 65);
+        c.fillStyle = '#FFFFFF';
+        c.font = '700 84px Poppins, sans-serif';
+        wrap(c, q.name, W - 150, 3).forEach((l, k) => c.fillText(l, 76, y + 80 + k * 94));
+        c.globalAlpha = 1;
+        const f = im && !a ? (0, photos_1.photo)(s.placeId.startsWith('ev:') ? q.photo ?? '' : s.placeId) : null;
+        c.font = '400 24px "DM Sans", sans-serif';
+        c.fillStyle = 'rgba(255,255,255,.75)';
+        if (f || a)
+            c.fillText(a ? (0, i18n_1.tr)('Imagen ilustrativa') : fit(c, `${(0, i18n_1.tr)('Foto')}: ${f.by} (${f.license})`, W - 150), 76, 1620);
+        // La ruta avanza con cada parada
+        c.fillStyle = 'rgba(255,255,255,.3)';
+        stops.forEach((_, k) => { round(c, 76 + k * ((W - 152) / stops.length), 236, (W - 152) / stops.length - 12, 10, 5); c.fill(); });
+        c.fillStyle = '#FD1B70';
+        stops.forEach((_, k) => { if (k > i)
+            return; round(c, 76 + k * ((W - 152) / stops.length), 236, ((W - 152) / stops.length - 12) * (k < i ? 1 : Math.min(1, u / EACH)), 10, 5); c.fill(); });
+    };
+    const draw = (t) => {
+        if (t < INTRO) {
+            c.fillStyle = '#272FDA';
+            c.fillRect(0, 0, W, H);
+            [['#FD1B70', 190, 360, 250], ['#FECC06', 940, 1560, 300], ['#1B21A8', 920, 330, 190], ['#C90E52', 130, 1640, 200]].forEach(([k, x, y, r], i) => { c.fillStyle = k; c.beginPath(); c.arc(x, y, Math.max(0, r * pop((t - i * 0.07) / 0.5)), 0, 7); c.fill(); });
+            if (logo) {
+                const e = Math.max(0.01, pop((t - 0.15) / 0.5)), lw = 660, lh = (lw * logo.naturalHeight) / logo.naturalWidth;
+                c.save();
+                c.translate(W / 2, 780);
+                c.scale(e, e);
+                c.fillStyle = '#FEF8F0';
+                round(c, -lw / 2 - 50, -lh / 2 - 46, lw + 100, lh + 92, 60);
+                c.fill();
+                c.drawImage(logo, -lw / 2, -lh / 2, lw, lh);
+                c.restore();
+            }
+            c.globalAlpha = ease((t - 0.45) / 0.35);
+            c.fillStyle = '#FFFFFF';
+            c.textAlign = 'center';
+            c.font = '700 88px Poppins, sans-serif';
+            wrap(c, head, W - 160, 3).forEach((l, k) => c.fillText(l, W / 2, 1120 + k * 98));
+            c.textAlign = 'left';
+            c.globalAlpha = 1;
+            return;
+        }
+        const k = (t - INTRO) / EACH, i = Math.floor(k);
+        if (i < stops.length) {
+            const u = (k - i) * EACH;
+            if (i && u < 0.28) {
+                scene(i - 1, EACH);
+                c.save();
+                c.beginPath();
+                c.rect(W * (1 - ease(u / 0.28)), 0, W, H);
+                c.clip();
+                scene(i, u);
+                c.restore();
+            }
+            else
+                scene(i, u);
+            return;
+        }
+        const u = t - INTRO - stops.length * EACH;
+        if (u < 0.45) {
+            scene(stops.length - 1, EACH);
+            c.drawImage(end, 0, H * (1 - ease(u / 0.45)), W, H);
+        }
+        else
+            c.drawImage(end, 0, 0, W, H);
+    };
+    draw(0);
+    const st = cv.captureStream(30), rec = new MediaRecorder(st, { mimeType: type, videoBitsPerSecond: 7_000_000 }), bits = [];
+    rec.ondataavailable = (e) => { if (e.data.size)
+        bits.push(e.data); };
+    const done = new Promise((ok) => { rec.onstop = () => { st.getTracks().forEach((x) => x.stop()); ok(stop() || !bits.length ? null : new Blob(bits, { type: type.split(';')[0] })); }; rec.onerror = () => ok(null); });
+    rec.start(250);
+    const t0 = performance.now();
+    let shown = -1;
+    const tick = () => { const t = (performance.now() - t0) / 1000; if (stop() || t >= total) {
+        if (rec.state !== 'inactive')
+            rec.stop();
+        return;
+    } draw(t); const n = Math.min(99, Math.floor((t / total) * 100)); if (n !== shown && n % 4 === 0) {
+        shown = n;
+        onPct(n);
+    } requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    return done;
+}
+const fileOf = (b) => `que-plan.${b.type.includes('mp4') ? 'mp4' : b.type.includes('webm') ? 'webm' : 'jpg'}`;
+/** Abre el menú de compartir del teléfono con la imagen, o la descarga si el navegador no puede. */
+async function shareImage(b, text) {
+    const f = new File([b], fileOf(b), { type: b.type }), nav = navigator;
+    if (nav.canShare?.({ files: [f] })) {
+        try {
+            await nav.share({ files: [f], text });
+            return 'compartida';
+        }
+        catch {
+            return 'nada';
+        }
+    }
+    saveImage(b);
+    return 'descargada';
+}
+function saveImage(b) { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = fileOf(b); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+
+},
+"apps/mobile/src/ui/copy.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.copyText = copyText;
+const react_native_1 = require("react-native");
+/** Copia en la web; en el teléfono abre el menú de compartir. */
+async function copyText(s) {
+    const c = globalThis.navigator?.clipboard;
+    try {
+        if (c)
+            await c.writeText(s);
+        else
+            await react_native_1.Share.share({ message: s });
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
+
+},
+"apps/mobile/src/ui/PlanMap.js":(module,exports,require)=>{"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.PlanMap = PlanMap;
+const react_1 = __importStar(require("react"));
+const react_native_1 = require("react-native");
+const react_native_svg_1 = __importStar(require("react-native-svg"));
+const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const store_1 = require("apps/mobile/src/state/store.js");
+const kit_1 = require("apps/mobile/src/ui/kit.js");
+const photo_1 = require("apps/mobile/src/ui/photo.js");
+const APath = react_native_1.Animated.createAnimatedComponent(react_native_svg_1.Path);
+/** Esquema de la ruta: posiciones relativas reales con la foto de cada parada. Para navegar se abre Google Maps. */
+function PlanMap({ points, start, height = 230, onPick, inset = 40 }) {
+    const t = (0, store_1.useTheme)(), W = Math.min((0, react_native_1.useWindowDimensions)().width, 480) - inset, H = height, pad = 44, R = points.length > 8 ? 17 : 24;
+    const all = start ? [{ id: '', name: '', ...start }, ...points] : points;
+    const lats = all.map((p) => p.lat), lngs = all.map((p) => p.lng), minLat = Math.min(...lats), maxLat = Math.max(...lats), minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+    const kx = Math.cos((minLat * Math.PI) / 180), s = Math.min((W - 2 * pad) / Math.max((maxLng - minLng) * kx, 0.004), (H - 2 * pad) / Math.max(maxLat - minLat, 0.004));
+    const cx = ((minLng + maxLng) / 2) * kx, cy = (minLat + maxLat) / 2;
+    const xy = all.map((p) => ({ id: p.id, name: p.name, x: W / 2 + (p.lng * kx - cx) * s, y: H / 2 - (p.lat - cy) * s }));
+    for (let k = 0; k < 40; k++)
+        for (let i = 0; i < xy.length; i++)
+            for (let j = i + 1; j < xy.length; j++) {
+                const a = xy[i], b = xy[j], dx = b.x - a.x || 0.1, dy = b.y - a.y, d = Math.hypot(dx, dy), need = R * 2 + 6;
+                if (d < need) {
+                    const m = (need - d) / 2 / d;
+                    a.x -= dx * m;
+                    a.y -= dy * m;
+                    b.x += dx * m;
+                    b.y += dy * m;
+                }
+                for (const p of [a, b]) {
+                    p.x = Math.min(W - R - 8, Math.max(R + 8, p.x));
+                    p.y = Math.min(H - R - 8, Math.max(R + 8, p.y));
+                }
+            }
+    const line = xy.reduce((d, p, i) => { const q = xy[i - 1]; return q ? `${d} L${p.x} ${p.y}` : `M${p.x} ${p.y}`; }, '');
+    const grid = Array.from({ length: Math.ceil(W / 26) * Math.ceil(H / 26) }, (_, i) => { const c = Math.ceil(W / 26); return `M${(i % c) * 26 + 13} ${Math.floor(i / c) * 26 + 13}h.01`; }).join('');
+    const still = (0, kit_1.useReduceMotion)(), v = (0, react_1.useRef)(new react_native_1.Animated.Value(0)).current, lens = xy.slice(1).map((p, i) => Math.hypot(p.x - xy[i].x, p.y - xy[i].y)), sum = lens.reduce((a, b) => a + b, 0) || 1, stopsAt = lens.reduce((a, l) => [...a, a.at(-1) + l / sum], [0]), moves = !!start && !still && xy.length > 1;
+    (0, react_1.useEffect)(() => { if (!moves)
+        return; let on = true; const go = () => { v.setValue(0); react_native_1.Animated.timing(v, { toValue: 1, duration: 1500 + xy.length * 900, delay: 500, easing: react_native_1.Easing.inOut(react_native_1.Easing.cubic), useNativeDriver: false }).start(({ finished }) => { if (finished && on)
+        again = setTimeout(go, 1400); }); }; let again; go(); return () => { on = false; if (again)
+        clearTimeout(again); v.setValue(0); }; }, [moves, line]);
+    return (react_1.default.createElement(react_native_1.View, { style: { width: W, height: H, borderRadius: tokens_1.RADIUS.l, overflow: 'hidden', backgroundColor: t.dark ? '#1E2240' : '#E9EBF5' } },
+        react_1.default.createElement(react_native_svg_1.default, { width: W, height: H, style: { position: 'absolute', left: 0, top: 0 } },
+            react_1.default.createElement(react_native_svg_1.Path, { d: grid, stroke: t.dark ? '#3A406B' : '#C5C9DF', strokeWidth: 2.4, strokeLinecap: "round", fill: "none" }),
+            start ? react_1.default.createElement(react_1.default.Fragment, null,
+                react_1.default.createElement(react_native_svg_1.Path, { d: line, stroke: t.card, strokeWidth: 8, strokeLinejoin: "round", strokeLinecap: "round", fill: "none" }),
+                react_1.default.createElement(react_native_svg_1.Path, { d: line, stroke: t.route, strokeWidth: 4, strokeOpacity: moves ? 0.35 : 1, strokeLinejoin: "round", strokeLinecap: "round", fill: "none" }),
+                moves ? react_1.default.createElement(APath, { d: line, stroke: t.route, strokeWidth: 5, strokeLinejoin: "round", strokeLinecap: "round", fill: "none", strokeDasharray: `${sum} ${sum}`, strokeDashoffset: v.interpolate({ inputRange: [0, 1], outputRange: [sum, 0] }) }) : null,
+                react_1.default.createElement(react_native_svg_1.Circle, { cx: xy[0]?.x, cy: xy[0]?.y, r: 9, fill: t.card, stroke: t.route, strokeWidth: 4 })) : null),
+        xy.filter((p) => p.id).map((p, i) => (react_1.default.createElement(kit_1.Tap, { key: p.id, label: `${i + 1}. ${p.name}`, onPress: () => onPick?.(p.id), style: { position: 'absolute', left: p.x - R, top: p.y - R, width: R * 2, height: R * 2 } },
+            react_1.default.createElement(react_native_1.View, { style: { width: R * 2, height: R * 2, borderRadius: R, borderWidth: 3, borderColor: t.card, overflow: 'hidden', backgroundColor: t.ink } },
+                react_1.default.createElement(photo_1.Pic, { id: p.id })),
+            start ? react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', right: -6, top: -6, width: 22, height: 22, borderRadius: 11, backgroundColor: t.route, alignItems: 'center', justifyContent: 'center' } },
+                react_1.default.createElement(kit_1.T, { kind: "small", color: "#FFFFFF", style: { fontSize: 12, lineHeight: 16 } }, i + 1)) : null))),
+        moves ? react_1.default.createElement(react_native_1.Animated.View, { pointerEvents: "none", style: { position: 'absolute', left: -13, top: -13, width: 26, height: 26, borderRadius: 13, backgroundColor: t.sun, borderWidth: 3, borderColor: '#FFFFFF', boxShadow: '0px 3px 8px rgba(17,20,45,0.4)', transform: [{ translateX: v.interpolate({ inputRange: stopsAt, outputRange: xy.map((p) => p.x) }) }, { translateY: v.interpolate({ inputRange: stopsAt, outputRange: xy.map((p) => p.y) }) }] } }) : null));
+}
+
+},
 "apps/mobile/src/screens/Tools.js":(module,exports,require)=>{"use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -24802,93 +26003,6 @@ function Explore() {
 }
 
 },
-"apps/mobile/src/ui/PlanMap.js":(module,exports,require)=>{"use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
-    Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function(o, v) {
-    o["default"] = v;
-});
-var __importStar = (this && this.__importStar) || (function () {
-    var ownKeys = function(o) {
-        ownKeys = Object.getOwnPropertyNames || function (o) {
-            var ar = [];
-            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
-            return ar;
-        };
-        return ownKeys(o);
-    };
-    return function (mod) {
-        if (mod && mod.__esModule) return mod;
-        var result = {};
-        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
-        __setModuleDefault(result, mod);
-        return result;
-    };
-})();
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.PlanMap = PlanMap;
-const react_1 = __importDefault(require("react"));
-const react_native_1 = require("react-native");
-const react_native_svg_1 = __importStar(require("react-native-svg"));
-const tokens_1 = require("apps/mobile/src/design/tokens.js");
-const store_1 = require("apps/mobile/src/state/store.js");
-const kit_1 = require("apps/mobile/src/ui/kit.js");
-const photo_1 = require("apps/mobile/src/ui/photo.js");
-/** Esquema de la ruta: posiciones relativas reales con la foto de cada parada. Para navegar se abre Google Maps. */
-function PlanMap({ points, start, height = 230, onPick, inset = 40 }) {
-    const t = (0, store_1.useTheme)(), W = Math.min((0, react_native_1.useWindowDimensions)().width, 480) - inset, H = height, pad = 44, R = points.length > 8 ? 17 : 24;
-    const all = start ? [{ id: '', name: '', ...start }, ...points] : points;
-    const lats = all.map((p) => p.lat), lngs = all.map((p) => p.lng), minLat = Math.min(...lats), maxLat = Math.max(...lats), minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
-    const kx = Math.cos((minLat * Math.PI) / 180), s = Math.min((W - 2 * pad) / Math.max((maxLng - minLng) * kx, 0.004), (H - 2 * pad) / Math.max(maxLat - minLat, 0.004));
-    const cx = ((minLng + maxLng) / 2) * kx, cy = (minLat + maxLat) / 2;
-    const xy = all.map((p) => ({ id: p.id, name: p.name, x: W / 2 + (p.lng * kx - cx) * s, y: H / 2 - (p.lat - cy) * s }));
-    for (let k = 0; k < 40; k++)
-        for (let i = 0; i < xy.length; i++)
-            for (let j = i + 1; j < xy.length; j++) {
-                const a = xy[i], b = xy[j], dx = b.x - a.x || 0.1, dy = b.y - a.y, d = Math.hypot(dx, dy), need = R * 2 + 6;
-                if (d < need) {
-                    const m = (need - d) / 2 / d;
-                    a.x -= dx * m;
-                    a.y -= dy * m;
-                    b.x += dx * m;
-                    b.y += dy * m;
-                }
-                for (const p of [a, b]) {
-                    p.x = Math.min(W - R - 8, Math.max(R + 8, p.x));
-                    p.y = Math.min(H - R - 8, Math.max(R + 8, p.y));
-                }
-            }
-    const line = xy.reduce((d, p, i) => { const q = xy[i - 1]; return q ? `${d} L${p.x} ${p.y}` : `M${p.x} ${p.y}`; }, '');
-    const grid = Array.from({ length: Math.ceil(W / 26) * Math.ceil(H / 26) }, (_, i) => { const c = Math.ceil(W / 26); return `M${(i % c) * 26 + 13} ${Math.floor(i / c) * 26 + 13}h.01`; }).join('');
-    return (react_1.default.createElement(react_native_1.View, { style: { width: W, height: H, borderRadius: tokens_1.RADIUS.l, overflow: 'hidden', backgroundColor: t.dark ? '#1E2240' : '#E9EBF5' } },
-        react_1.default.createElement(react_native_svg_1.default, { width: W, height: H, style: { position: 'absolute', left: 0, top: 0 } },
-            react_1.default.createElement(react_native_svg_1.Path, { d: grid, stroke: t.dark ? '#3A406B' : '#C5C9DF', strokeWidth: 2.4, strokeLinecap: "round", fill: "none" }),
-            start ? react_1.default.createElement(react_1.default.Fragment, null,
-                react_1.default.createElement(react_native_svg_1.Path, { d: line, stroke: t.card, strokeWidth: 8, strokeLinejoin: "round", strokeLinecap: "round", fill: "none" }),
-                react_1.default.createElement(react_native_svg_1.Path, { d: line, stroke: t.route, strokeWidth: 4, strokeLinejoin: "round", strokeLinecap: "round", fill: "none" }),
-                react_1.default.createElement(react_native_svg_1.Circle, { cx: xy[0]?.x, cy: xy[0]?.y, r: 9, fill: t.card, stroke: t.route, strokeWidth: 4 })) : null),
-        xy.filter((p) => p.id).map((p, i) => (react_1.default.createElement(kit_1.Tap, { key: p.id, label: `${i + 1}. ${p.name}`, onPress: () => onPick?.(p.id), style: { position: 'absolute', left: p.x - R, top: p.y - R, width: R * 2, height: R * 2 } },
-            react_1.default.createElement(react_native_1.View, { style: { width: R * 2, height: R * 2, borderRadius: R, borderWidth: 3, borderColor: t.card, overflow: 'hidden', backgroundColor: t.ink } },
-                react_1.default.createElement(photo_1.Pic, { id: p.id })),
-            start ? react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', right: -6, top: -6, width: 22, height: 22, borderRadius: 11, backgroundColor: t.route, alignItems: 'center', justifyContent: 'center' } },
-                react_1.default.createElement(kit_1.T, { kind: "small", color: "#FFFFFF", style: { fontSize: 12, lineHeight: 16 } }, i + 1)) : null)))));
-}
-
-},
 "apps/mobile/src/screens/PlanDetail.js":(module,exports,require)=>{"use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -24943,6 +26057,8 @@ const notice_1 = require("apps/mobile/src/state/notice.js");
 const store_1 = require("apps/mobile/src/state/store.js");
 const kit_1 = require("apps/mobile/src/ui/kit.js");
 const photo_1 = require("apps/mobile/src/ui/photo.js");
+const Arrival_1 = require("apps/mobile/src/ui/Arrival.js");
+const motion_1 = require("apps/mobile/src/ui/motion.js");
 const Invite_1 = require("apps/mobile/src/ui/Invite.js");
 const story_1 = require("apps/mobile/src/ui/story.js");
 const GetThere_1 = require("apps/mobile/src/ui/GetThere.js");
@@ -24955,7 +26071,7 @@ const shareText = (p) => [`${(0, i18n_1.tr)(p.title)} (${(0, format_1.longDate)(
 exports.shareText = shareText;
 function PlanDetail() {
     const { id, cambiar } = (0, expo_router_1.useLocalSearchParams)();
-    const { t, findPlan, putPlan, isSaved, toggleSaved, here } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)(), win = (0, react_native_1.useWindowDimensions)();
+    const { t, findPlan, putPlan, isSaved, toggleSaved, here, live } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)(), win = (0, react_native_1.useWindowDimensions)();
     const plan = findPlan(id);
     const [edit, setEdit] = (0, react_1.useState)(null);
     const [pick, setPick] = (0, react_1.useState)(cambiar === '1'), [place, setPlace] = (0, react_1.useState)(null), [note, setNote] = (0, react_1.useState)(''), [invite, setInvite] = (0, react_1.useState)(false), [story, setStory] = (0, react_1.useState)(false);
@@ -24981,8 +26097,7 @@ function PlanDetail() {
     return (react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg } },
         react_1.default.createElement(react_native_1.ScrollView, { style: { flex: 1 }, contentContainerStyle: { paddingBottom: 24 } },
             react_1.default.createElement(react_native_1.View, { style: { minHeight: Math.min(440, win.height * 0.52), backgroundColor: '#0B0D1C', justifyContent: 'space-between' } },
-                react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } },
-                    react_1.default.createElement(photo_1.Pic, { id: (0, cover_1.coverOf)(plan) })),
+                react_1.default.createElement(motion_1.Slides, { ids: [(0, cover_1.coverOf)(plan), ...plan.stops.map((s) => s.placeId).filter((x) => x !== (0, cover_1.coverOf)(plan) && (0, photo_1.hasShot)(x))] }),
                 react_1.default.createElement(photo_1.Shade, { top: true, to: 0.92 }),
                 react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: inset.top + 8, paddingHorizontal: 16 } },
                     react_1.default.createElement(Round, { icon: "back", label: "Volver", onPress: () => router.back() }),
@@ -25003,13 +26118,22 @@ function PlanDetail() {
                 plan.issues.length ? (react_1.default.createElement(react_native_1.View, { accessibilityLiveRegion: "polite", style: { backgroundColor: t.warnBg, borderRadius: tokens_1.RADIUS.m, padding: 16, gap: 4 } },
                     react_1.default.createElement(kit_1.T, { kind: "label", color: t.warnInk }, "Revisa antes de salir"),
                     plan.issues.map((x) => react_1.default.createElement(kit_1.T, { key: x, color: t.warnInk }, x)))) : null),
+            plan.stops.length ? react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, paddingTop: 20 } },
+                react_1.default.createElement(kit_1.Tap, { onPress: () => router.push(`/vivo/${plan.id}`), label: "Salida en vivo", style: { borderRadius: tokens_1.RADIUS.l, backgroundColor: t.primary, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 } },
+                    react_1.default.createElement(motion_1.Pulse, { color: t.sun, size: 46 },
+                        react_1.default.createElement(react_native_1.View, { style: { width: 46, height: 46, borderRadius: 23, backgroundColor: t.sun, alignItems: 'center', justifyContent: 'center' } },
+                            react_1.default.createElement(kit_1.Icon, { name: "route", color: t.onSun }))),
+                    react_1.default.createElement(react_native_1.View, { style: { flex: 1, minWidth: 0 } },
+                        react_1.default.createElement(kit_1.T, { kind: "head", color: t.onPrimary }, live[plan.id] ? 'Seguir con la salida' : 'Salida en vivo'),
+                        react_1.default.createElement(kit_1.T, { kind: "small", color: t.onPrimary }, "Te decimos a qu\u00E9 hora salir, qu\u00E9 sigue y qu\u00E9 hacer si se hace tarde")),
+                    react_1.default.createElement(kit_1.Icon, { name: "next", color: t.onPrimary }))) : null,
             plan.stops[0] ? react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, paddingTop: 20 } },
                 react_1.default.createElement(GetThere_1.GetThere, { place: (0, catalog_1.placeById)(plan.stops[0].placeId), arrive: plan.stops[0].start })) : null,
             react_1.default.createElement(react_native_1.View, { style: { padding: 20, gap: 0 } },
                 react_1.default.createElement(kit_1.Btn, { title: "Quitar o agregar paradas", icon: "swap", onPress: () => router.push(`/armar/${plan.id}`), style: { marginBottom: 8 } }),
                 plan.stops.map((s, i) => {
                     const p = (0, catalog_1.placeById)(s.placeId), cost = (0, engine_1.costOf)(p, r);
-                    return (react_1.default.createElement(react_native_1.View, { key: s.placeId },
+                    return (react_1.default.createElement(motion_1.Reveal, { key: s.placeId },
                         react_1.default.createElement(kit_1.Tap, { onPress: () => (0, kit_1.open)((0, links_1.legUrl)(plan, i)), label: `${engine_1.TRANSPORT[s.legMode].label}, ${s.legMins} minutos hasta ${p.name}. Ver en Google Maps`, style: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingLeft: 14 } },
                             react_1.default.createElement(react_native_1.View, { style: { width: 3, height: 52, borderLeftWidth: 3, borderStyle: 'dashed', borderColor: t.route } }),
                             react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.sub, style: { flex: 1 } }, !i && first ? `${(0, i18n_1.tr)('Desde donde estás')}. ${(0, i18n_1.tr)(engine_1.TRANSPORT[r.transport].label)}: ${(0, format_1.span)(first.mins)}, ${first.km.toFixed(1)} km` : `${i ? '' : (0, i18n_1.tr)(`Desde ${catalog_1.ZONES[r.zone].ref}`) + '. '}${(0, i18n_1.tr)(engine_1.TRANSPORT[s.legMode].label)}: ${s.legMins} min, ${s.legKm.toFixed(1)} km${s.legCost ? `, ${(0, format_1.money)(s.legCost)}` : ''}`),
@@ -25044,16 +26168,17 @@ function PlanDetail() {
                 react_1.default.createElement(Line, { a: "Actividades y consumo", b: (0, format_1.money)(plan.activityCost) }),
                 react_1.default.createElement(Line, { a: "Traslados estimados", b: plan.travelCost ? (0, format_1.money)(plan.travelCost) : '$0' }),
                 react_1.default.createElement(react_native_1.View, { style: { height: 1, backgroundColor: t.line } }),
-                react_1.default.createElement(Line, { a: `Total para ${r.people}`, b: plan.total ? (0, format_1.money)(plan.total) : '$0', strong: true }),
+                react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 } },
+                    react_1.default.createElement(kit_1.T, { kind: "label", style: { flex: 1 } }, `Total para ${r.people}`),
+                    react_1.default.createElement(motion_1.CountUp, { to: plan.total, text: (n) => (n ? (0, format_1.money)(n) : '$0') })),
                 plan.stops.some((s) => { const p = (0, catalog_1.placeById)(s.placeId); return !p.price && !(0, engine_1.isFree)(p); }) ? react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Falta sumar el boleto: su precio no est\u00E1 publicado en nuestra fuente.") : null,
                 cap !== Infinity && cap > 0 ? (react_1.default.createElement(react_1.default.Fragment, null,
-                    react_1.default.createElement(react_native_1.View, { style: { height: 8, borderRadius: 4, backgroundColor: t.line, overflow: 'hidden' } },
-                        react_1.default.createElement(react_native_1.View, { style: { height: 8, width: `${Math.min(100, (plan.total / cap) * 100)}%`, backgroundColor: plan.total > cap ? t.route : t.primary } })),
+                    react_1.default.createElement(Arrival_1.Grow, { pct: Math.min(100, (plan.total / cap) * 100), color: plan.total > cap ? t.route : t.primary, h: 8 }),
                     react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, plan.total > cap ? `Te pasas ${(0, format_1.money)(plan.total - cap)} de ${(0, format_1.money)(cap)}.` : cap === plan.total ? 'Usas justo tu presupuesto.' : `Te sobran ${(0, format_1.money)(cap - plan.total)} de ${(0, format_1.money)(cap)}.`))) : null),
             react_1.default.createElement(react_native_1.View, { style: { padding: 20, paddingBottom: 8, gap: 12 } },
                 react_1.default.createElement(kit_1.T, { kind: "head", heading: true }, "\u00BFQui\u00E9n m\u00E1s va?"),
                 react_1.default.createElement(kit_1.Btn, { title: "Que voten tus amigos", icon: "vote", tone: "sun", onPress: () => setInvite(true) }),
-                (0, story_1.canStory)() ? react_1.default.createElement(kit_1.Btn, { title: "Imagen para historias", icon: "spark", onPress: () => setStory(true) }) : null,
+                (0, story_1.canStory)() ? react_1.default.createElement(kit_1.Btn, { title: "Video e imagen para historias", icon: "spark", onPress: () => setStory(true) }) : null,
                 react_1.default.createElement(kit_1.Btn, { title: "Compartir como texto", tone: "quiet", onPress: () => void share() }),
                 react_1.default.createElement(kit_1.Btn, { title: "Mandar por WhatsApp", icon: "share", tone: "quiet", onPress: () => (0, kit_1.open)((0, links_1.whatsappUrl)((0, exports.shareText)(plan))) }),
                 react_1.default.createElement(kit_1.Btn, { title: "Poner en Google Calendar", icon: "calendar", tone: "quiet", onPress: () => (0, kit_1.open)((0, tools_1.calendarUrl)(plan, `Qué plan? ${(0, i18n_1.tr)(plan.title)}`, (0, exports.shareText)(plan))) }),
@@ -25062,6 +26187,8 @@ function PlanDetail() {
                     react_1.default.createElement(kit_1.T, { kind: "label" }, l)))),
                 react_1.default.createElement(kit_1.DemoNote, null))),
         react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 10, padding: 12, paddingHorizontal: 20, paddingBottom: 18 + inset.bottom, borderTopWidth: 1, borderColor: t.line, backgroundColor: t.card } },
+            react_1.default.createElement(react_native_1.View, { pointerEvents: "none", style: { position: 'absolute', left: '34%', top: 9, zIndex: 3 } },
+                react_1.default.createElement(motion_1.Burst, { on: saved })),
             react_1.default.createElement(kit_1.Btn, { title: saved ? 'Guardado' : 'Guardar plan', icon: saved ? 'check' : 'heart', tone: saved ? 'quiet' : 'primary', style: { flex: 1, paddingHorizontal: 8 }, onPress: () => { toggleSaved(plan); } }),
             react_1.default.createElement(kit_1.Btn, { title: "Ir", icon: "route", tone: "sun", style: { paddingHorizontal: 18 }, onPress: () => (0, kit_1.open)((0, links_1.routeUrl)(plan)) })),
         react_1.default.createElement(Invite_1.Invite, { plan: plan, open: invite, onClose: () => setInvite(false) }),
@@ -25090,14 +26217,14 @@ function Act({ icon, label, onPress, disabled, on, main }) {
         react_1.default.createElement(kit_1.Icon, { name: icon, size: 20, color: on ? t.onSun : t.sub }),
         main ? react_1.default.createElement(kit_1.T, { kind: "label" }, "Cambiar") : null));
 }
-function Line({ a, b, strong }) {
+function Line({ a, b }) {
     return react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 } },
-        react_1.default.createElement(kit_1.T, { kind: strong ? 'label' : 'body', style: { flex: 1 } }, a),
-        react_1.default.createElement(kit_1.T, { kind: strong ? 'head' : 'label' }, b));
+        react_1.default.createElement(kit_1.T, { style: { flex: 1 } }, a),
+        react_1.default.createElement(kit_1.T, { kind: "label" }, b));
 }
 
 },
-"apps/mobile/src/ui/Invite.js":(module,exports,require)=>{"use strict";
+"apps/mobile/src/ui/Arrival.js":(module,exports,require)=>{"use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
     var desc = Object.getOwnPropertyDescriptor(m, k);
@@ -25132,323 +26259,175 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.inviteText = void 0;
-exports.Invite = Invite;
-exports.Story = Story;
-const expo_router_1 = require("expo-router");
+exports.Arrival = Arrival;
+exports.Grow = Grow;
+exports.Duel = Duel;
 const react_1 = __importStar(require("react"));
 const react_native_1 = require("react-native");
-const group_1 = require("apps/mobile/src/core/group.js");
+const react_native_safe_area_context_1 = require("react-native-safe-area-context");
 const format_1 = require("apps/mobile/src/core/format.js");
-const links_1 = require("apps/mobile/src/core/links.js");
-const net_1 = require("apps/mobile/src/core/net.js");
+const group_1 = require("apps/mobile/src/core/group.js");
+const live_1 = require("apps/mobile/src/core/live.js");
+const occasion_1 = require("apps/mobile/src/core/occasion.js");
 const i18n_1 = require("apps/mobile/src/core/i18n.js");
 const tokens_1 = require("apps/mobile/src/design/tokens.js");
 const store_1 = require("apps/mobile/src/state/store.js");
-const notice_1 = require("apps/mobile/src/state/notice.js");
 const kit_1 = require("apps/mobile/src/ui/kit.js");
-const story_1 = require("apps/mobile/src/ui/story.js");
-const copy_1 = require("apps/mobile/src/ui/copy.js");
-const hero_1 = require("apps/mobile/src/ui/hero.js");
-const inviteText = (title, date, id) => `${(0, i18n_1.tr)('¿Te late?')} ${(0, i18n_1.tr)(title)}, ${(0, format_1.longDate)(date)}. ${(0, i18n_1.tr)('Vota y dime si vas')}: ${(0, group_1.groupLink)(id)}`;
-exports.inviteText = inviteText;
-/** Nombre, enlace y WhatsApp. La votación queda guardada en «Mis planes». */
-function Invite({ plan, open, onClose }) {
-    const { t, name, setName, secret, addGroup } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), [busy, setBusy] = (0, react_1.useState)(false), [err, setErr] = (0, react_1.useState)(''), [id, setId] = (0, react_1.useState)(null);
-    (0, react_1.useEffect)(() => { setId(null); setErr(''); }, [plan, open]);
-    const make = async () => {
-        setBusy(true);
-        setErr('');
-        const r = await (0, group_1.createGroup)(plan, name.trim(), secret);
-        setBusy(false);
-        if ((0, net_1.failed)(r)) {
-            setErr(r.error);
-            return;
-        }
-        (0, net_1.track)('grupo_creado', { paradas: plan.stops.length });
-        setId(r.id);
-        addGroup({ id: r.id, title: plan.title, date: plan.request.date, mine: true });
-    };
-    return (react_1.default.createElement(kit_1.Sheet, { open: open, onClose: onClose, title: id ? 'Tu enlace está listo' : 'Que voten tus amigos' }, id ? react_1.default.createElement(react_1.default.Fragment, null,
-        react_1.default.createElement(kit_1.T, { color: t.sub }, "Quien lo abra vota y dice si va. No necesita descargar nada ni crear una cuenta."),
-        react_1.default.createElement(react_native_1.View, { style: { borderRadius: tokens_1.RADIUS.m, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, padding: 16 } },
-            react_1.default.createElement(kit_1.T, { kind: "label", raw: true }, (0, group_1.groupLink)(id).replace('https://', ''))),
-        react_1.default.createElement(kit_1.Btn, { title: "Mandar por WhatsApp", icon: "share", onPress: () => { (0, net_1.track)('grupo_whatsapp'); (0, kit_1.open)((0, links_1.whatsappUrl)((0, exports.inviteText)(plan.title, plan.request.date, id))); } }),
-        react_1.default.createElement(kit_1.Btn, { title: "Copiar enlace", tone: "quiet", onPress: () => void (0, copy_1.copyText)((0, group_1.groupLink)(id)).then((ok) => (0, notice_1.notify)({ text: ok ? 'Enlace copiado' : 'No se pudo copiar. Mantén presionado el enlace.' })) }),
-        react_1.default.createElement(kit_1.Btn, { title: "Ver la votaci\u00F3n", tone: "sun", after: "arrow", onPress: () => { onClose(); router.push(`/grupo/${id}`); } })) : react_1.default.createElement(react_1.default.Fragment, null,
-        react_1.default.createElement(kit_1.T, { color: t.sub }, "Cada quien elige entre tu parada y otras opciones cercanas, o propone la suya. El plan se queda con lo m\u00E1s votado."),
-        react_1.default.createElement(react_native_1.TextInput, { value: name, onChangeText: setName, maxLength: 24, accessibilityLabel: (0, i18n_1.tr)('Tu nombre'), placeholder: (0, i18n_1.tr)('Tu nombre'), placeholderTextColor: t.sub, style: { height: 54, borderRadius: tokens_1.RADIUS.m, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, paddingHorizontal: 16, fontFamily: tokens_1.FONT.body, fontSize: 17, color: t.ink } }),
-        err ? react_1.default.createElement(kit_1.T, { color: t.warnInk, style: { backgroundColor: t.warnBg, padding: 12, borderRadius: tokens_1.RADIUS.m } }, err) : null,
-        react_1.default.createElement(kit_1.Btn, { title: busy ? 'Creando tu enlace' : 'Crear enlace', disabled: busy || !name.trim(), onPress: () => void make() }),
-        react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Quien tenga el enlace ve los nombres y votos. Se borra solo a los 90 d\u00EDas."))));
-}
-/** Vista previa de la imagen para historias. */
-function Story({ plan, open, onClose }) {
-    const { t } = (0, store_1.useStore)(), [img, setImg] = (0, react_1.useState)(null), [url, setUrl] = (0, react_1.useState)(''), [err, setErr] = (0, react_1.useState)(false), last = (0, react_1.useRef)('');
-    (0, react_1.useEffect)(() => {
-        if (!open || !(0, story_1.canStory)())
-            return;
-        let on = true;
-        setErr(false);
-        setImg(null);
-        setUrl('');
-        void (0, story_1.drawStory)(plan, (0, i18n_1.tr)(plan.id.startsWith('act-') ? plan.title : (0, hero_1.outing)(plan))).then((b) => { if (!on)
-            return; if (!b) {
-            setErr(true);
-            return;
-        } if (last.current)
-            URL.revokeObjectURL(last.current); last.current = URL.createObjectURL(b); setUrl(last.current); setImg(b); }).catch(() => { if (on)
-            setErr(true); });
-        return () => { on = false; };
-    }, [open, plan]);
-    return (react_1.default.createElement(kit_1.Sheet, { open: open, onClose: onClose, title: "Para tus historias" },
-        react_1.default.createElement(react_native_1.View, { style: { alignItems: 'center' } }, url ? react_1.default.createElement(react_native_1.Image, { source: { uri: url }, accessibilityLabel: (0, i18n_1.tr)('Imagen de tu plan'), resizeMode: "contain", style: { width: 216, height: 384, borderRadius: tokens_1.RADIUS.m } }) : react_1.default.createElement(react_native_1.View, { style: { width: 216, height: 384, borderRadius: tokens_1.RADIUS.m, backgroundColor: '#11142D', alignItems: 'center', justifyContent: 'center', padding: 20 } },
-            react_1.default.createElement(kit_1.T, { center: true, color: "#FFFFFF" }, err ? 'No se pudo crear la imagen en este navegador.' : 'Dibujando tu plan'))),
-        react_1.default.createElement(kit_1.Btn, { title: "Compartir imagen", icon: "share", disabled: !img, onPress: () => { if (!img)
-                return; (0, net_1.track)('historia'); void (0, story_1.shareImage)(img, `${(0, i18n_1.tr)(plan.title)} · queplan-app.vercel.app`).then((r) => { if (r === 'descargada')
-                (0, notice_1.notify)({ text: 'Imagen guardada en tus descargas' }); }); } }),
-        react_1.default.createElement(kit_1.Btn, { title: "Guardar imagen", tone: "quiet", disabled: !img, onPress: () => { if (img)
-                (0, story_1.saveImage)(img); } }),
-        react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Medida vertical para Instagram, TikTok y estados de WhatsApp. Lleva el cr\u00E9dito de las fotos.")));
-}
-
-},
-"apps/mobile/src/core/group.js":(module,exports,require)=>{"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.closeGroup = exports.sendVote = exports.readGroup = exports.createGroup = exports.groupLink = exports.known = void 0;
-exports.compact = compact;
-exports.tally = tally;
-exports.winners = winners;
-exports.groupPlan = groupPlan;
-const catalog_1 = require("apps/mobile/src/core/catalog.js");
-const engine_1 = require("apps/mobile/src/core/engine.js");
-const net_1 = require("apps/mobile/src/core/net.js");
-/** Lo que se manda: paradas, dos opciones por parada y las condiciones. Ni ubicación ni datos de la persona. */
-function compact(p) {
-    const r = p.request, used = new Set(p.stops.map((s) => s.placeId));
-    const stops = p.stops.map((s, i) => {
-        const fixed = s.placeId.startsWith('ev:'), cat = (0, catalog_1.placeById)(s.placeId).cat;
-        const alts = fixed ? [] : (0, engine_1.alternatives)(p, i).filter((a) => !a.plan.issues.length && !used.has(a.place.id)).sort((a, b) => Number(b.place.cat === cat) - Number(a.place.cat === cat)).slice(0, 2).map((a) => a.place.id);
-        alts.forEach((x) => used.add(x));
-        return { id: s.placeId, alts, ...(fixed ? { fixed } : {}), ...(s.mins ? { mins: s.mins } : {}) };
-    });
-    return { title: p.title, stops, date: r.date, start: r.start, people: r.people, zone: r.zone, transport: r.transport, company: r.company, budget: r.budget, budgetMode: r.budgetMode, ...(r.foreign ? { foreign: true } : {}) };
-}
-const known = (g) => g.plan.stops.every((s) => (0, catalog_1.hasPlace)(s.id));
-exports.known = known;
-/** Votos de cada opción en la parada i. Cuenta a quien va o quizá va; quien no va no decide. */
-function tally(g, i) {
-    const s = g.plan.stops[i], count = new Map([s.id, ...s.alts].map((x) => [x, 0]));
-    for (const v of g.votes)
-        if (v.going !== 'no') {
-            const x = v.picks[i];
-            if (x && (0, catalog_1.hasPlace)(x))
-                count.set(x, (count.get(x) ?? 0) + 1);
-        }
-    return [...count].filter(([id]) => (0, catalog_1.hasPlace)(id)).map(([id, n]) => ({ id, n }));
-}
-/** Lo que va ganando. Empate: gana la propuesta original. Un lugar no puede ganar dos paradas. */
-function winners(g) {
-    if (g.closed)
-        return g.closed;
-    const taken = new Set();
-    return g.plan.stops.map((s, i) => { const best = tally(g, i).filter((x) => !taken.has(x.id)).reduce((a, b) => (b.n > a.n ? b : a), { id: s.id, n: -1 }); taken.add(best.id); return best.id; });
-}
-/** Plan completo con esas paradas, calculado con el mismo motor de horarios y costos. */
-function groupPlan(g, picks = winners(g)) {
-    const q = g.plan, yes = g.votes.filter((v) => v.going === 'si').length, r = { zone: q.zone, company: q.company, people: Math.max(1, g.votes.length > 1 ? yes : q.people), when: 'finde', date: q.date, start: q.start, minutes: 900, budget: q.budget, budgetMode: q.budgetMode, maxKm: 10, transport: q.transport, style: 'libre', interests: [], accessible: false, vegetarian: false, rain: false, ...(q.foreign ? { foreign: true } : {}) };
-    return { ...(0, engine_1.reflow)((0, engine_1.emptyPlan)(r, ''), picks.map((placeId, i) => ({ placeId, locked: false, ...(q.stops[i]?.mins && q.stops[i]?.id === placeId ? { mins: q.stops[i].mins } : {}) }))), id: `grupo-${g.id}`, title: q.title };
-}
-const groupLink = (id) => `${net_1.SITE}/g/${id}`;
-exports.groupLink = groupLink;
-const createGroup = (p, name, secret) => (0, net_1.call)('grupo', { secret, body: { do: 'crear', name, plan: compact(p) } });
-exports.createGroup = createGroup;
-const readGroup = (id, secret) => (0, net_1.call)(`grupo?id=${encodeURIComponent(id)}`, { secret });
-exports.readGroup = readGroup;
-const sendVote = (id, secret, name, going, picks) => (0, net_1.call)('grupo', { secret, body: { do: 'votar', id, name, going, picks } });
-exports.sendVote = sendVote;
-const closeGroup = (id, secret, picks) => (0, net_1.call)('grupo', { secret, body: { do: 'cerrar', id, picks } });
-exports.closeGroup = closeGroup;
-
-},
-"apps/mobile/src/ui/story.js":(module,exports,require)=>{"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.canStory = void 0;
-exports.drawStory = drawStory;
-exports.shareImage = shareImage;
-exports.saveImage = saveImage;
-const catalog_1 = require("apps/mobile/src/core/catalog.js");
-const format_1 = require("apps/mobile/src/core/format.js");
-const i18n_1 = require("apps/mobile/src/core/i18n.js");
-const art_1 = require("apps/mobile/src/design/art.js");
-const photos_1 = require("apps/mobile/src/design/photos.js");
-const stickers_1 = require("apps/mobile/src/design/stickers.js");
-const cover_1 = require("apps/mobile/src/ui/cover.js");
+const deco_1 = require("apps/mobile/src/ui/deco.js");
+const Envelope_1 = require("apps/mobile/src/ui/Envelope.js");
+const motion_1 = require("apps/mobile/src/ui/motion.js");
 const photo_1 = require("apps/mobile/src/ui/photo.js");
-/** Imagen vertical de 1080 × 1920 para historias, TikTok y estados. Se dibuja en el teléfono: no se sube nada. Solo en la web. */
-const W = 1080, H = 1920, load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
-const srcOf = (id) => { const a = (0, photo_1.ambientOf)(id), p = a ? null : (0, photos_1.photo)(id.startsWith('ev:') ? (0, catalog_1.placeById)(id).photo ?? '' : id); return (a ? stickers_1.AMB[a] : p?.img) ?? null; };
-const COLORS = ['#272FDA', '#C90E52', '#005C4B', '#5E2A99', '#A3340B'];
-const canStory = () => typeof document !== 'undefined' && !!document.createElement;
-exports.canStory = canStory;
-function cover(c, i, x, y, w, h) { const k = Math.max(w / i.naturalWidth, h / i.naturalHeight), sw = w / k, sh = h / k; c.drawImage(i, (i.naturalWidth - sw) / 2, (i.naturalHeight - sh) / 2, sw, sh, x, y, w, h); }
-function round(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
-function wrap(c, s, w, max) {
-    const out = [];
-    let line = '';
-    for (const word of s.split(' ')) {
-        const t = line ? `${line} ${word}` : word;
-        if (c.measureText(t).width > w && line) {
-            out.push(line);
-            line = word;
-        }
-        else
-            line = t;
-    }
-    out.push(line);
-    if (out.length > max) {
-        out.length = max;
-        out[max - 1] = `${out[max - 1].replace(/[.,:]$/, '')}…`;
-    }
-    return out;
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const format_2 = require("apps/mobile/src/core/format.js");
+const group_2 = require("apps/mobile/src/core/group.js");
+const cover_1 = require("apps/mobile/src/ui/cover.js");
+/** La llegada de quien abre el enlace: un sobre con el color y el mensaje de la ocasión. */
+function Arrival({ g, onEnter }) {
+    const still = (0, kit_1.useReduceMotion)(), inset = (0, react_native_safe_area_context_1.useSafeAreaInsets)(), win = (0, react_native_1.useWindowDimensions)(), o = (0, occasion_1.occasion)(g.theme), up = (0, react_1.useRef)(new react_native_1.Animated.Value(0)).current, [gone, setGone] = (0, react_1.useState)(false);
+    const ids = (g.options ?? [g.plan]).flatMap((q) => q.stops.map((s) => s.id)).slice(0, 3), m = (0, live_1.minuteOf)(new Date(), g.plan.date), wait = (0, live_1.left)(g.plan.start - m), small = win.height < 700;
+    const go = () => { if (gone)
+        return; setGone(true); (0, motion_1.party)(); if (still) {
+        onEnter();
+        return;
+    } react_native_1.Animated.timing(up, { toValue: 1, duration: 520, easing: react_native_1.Easing.inOut(react_native_1.Easing.cubic), useNativeDriver: true }).start(onEnter); };
+    return (react_1.default.createElement(react_native_1.Animated.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 40, backgroundColor: o.bg, transform: [{ translateY: up.interpolate({ inputRange: [0, 1], outputRange: [0, -win.height] }) }] } },
+        react_1.default.createElement(react_native_1.View, { pointerEvents: "none", style: { position: 'absolute', left: -10, top: 0 } },
+            react_1.default.createElement(deco_1.Cut, { id: "papel", w: win.width * 0.5, h: win.width * 0.21 })),
+        react_1.default.createElement(react_native_1.View, { pointerEvents: "none", style: { position: 'absolute', right: -10, top: 0 } },
+            react_1.default.createElement(deco_1.Cut, { id: "papel", w: win.width * 0.5, h: win.width * 0.21 })),
+        react_1.default.createElement(react_native_1.View, { style: { flex: 1, paddingTop: inset.top + win.width * 0.18, paddingHorizontal: 24, paddingBottom: 18 + inset.bottom, justifyContent: 'space-between', alignItems: 'center', gap: 10 } },
+            react_1.default.createElement(react_native_1.View, { style: { alignItems: 'center', gap: 4 } },
+                react_1.default.createElement(deco_1.Drop, { i: 1 },
+                    react_1.default.createElement(kit_1.T, { kind: "label", center: true, color: o.ink, style: { fontFamily: tokens_1.FONT.strong, fontSize: 18 } }, `${g.by} te invita`)),
+                react_1.default.createElement(deco_1.Drop, { i: 3 },
+                    react_1.default.createElement(deco_1.Title, { center: true, color: o.ink, brush: o.id === 'festejo' ? '#FD1B70' : '#FECC06', size: small ? 32 : 40 }, o.hello))),
+            react_1.default.createElement(react_native_1.View, null,
+                react_1.default.createElement(Envelope_1.Envelope, { width: Math.min(small ? 180 : 238, win.width * 0.62), ids: ids, out: gone }),
+                react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', right: -44, bottom: -6 } },
+                    react_1.default.createElement(deco_1.Drop, { i: 10, spin: 30 },
+                        react_1.default.createElement(deco_1.Sway, { deg: 6 },
+                            react_1.default.createElement(deco_1.Sticker, { id: o.art, size: small ? 84 : 108 }))))),
+            react_1.default.createElement(react_native_1.View, { style: { alignItems: 'center', gap: 8, alignSelf: 'stretch' } },
+                g.note ? react_1.default.createElement(deco_1.Drop, { i: 6, from: 20 },
+                    react_1.default.createElement(kit_1.T, { center: true, raw: true, color: o.ink, style: { fontSize: 19, lineHeight: 26 } }, g.note)) : null,
+                react_1.default.createElement(kit_1.T, { center: true, raw: true, color: o.ink, style: { fontFamily: tokens_1.FONT.strong } }, `${(0, format_1.capital)((0, format_1.longDate)(g.plan.date))}, ${(0, format_1.clock)(g.plan.start)}`),
+                m < g.plan.start && !g.closed ? react_1.default.createElement(kit_1.T, { kind: "small", center: true, color: o.ink }, wait.d ? (wait.d === 1 ? 'Falta 1 día' : `Faltan ${wait.d} días`) : wait.h ? `Faltan ${wait.h} h` : `Faltan ${wait.m} min`) : null,
+                react_1.default.createElement(kit_1.Btn, { title: g.closed ? 'Ver el plan final' : 'Abrir y votar', tone: o.id === 'festejo' ? 'primary' : 'sun', after: "arrow", style: { alignSelf: 'stretch', minHeight: 62, marginTop: 4 }, onPress: go })))));
 }
-const fit = (c, s, w) => { if (c.measureText(s).width <= w)
-    return s; let t = s; while (t && c.measureText(`${t}…`).width > w)
-    t = t.slice(0, -1); return `${t.trim()}…`; };
-async function drawStory(p, head) {
-    const cv = document.createElement('canvas');
-    cv.width = W;
-    cv.height = H;
-    const c = cv.getContext('2d');
-    if (!c)
-        return null;
-    await Promise.all(['700 90px Poppins', '700 40px "DM Sans"', '500 40px "DM Sans"'].map((f) => document.fonts?.load(f).catch(() => undefined)));
-    const stops = p.stops.slice(0, 4), imgs = await Promise.all(stops.map((s) => { const u = srcOf(s.placeId); return u ? load(u) : null; })), logo = await load(art_1.LOGO);
-    const best = (0, cover_1.coverOf)(p), real = Math.max(stops.findIndex((s, i) => imgs[i] && s.placeId === best), -1) >= 0 ? stops.findIndex((s) => s.placeId === best) : stops.findIndex((s, i) => imgs[i] && !(0, photo_1.ambientOf)(s.placeId)), first = imgs[real < 0 ? imgs.findIndex(Boolean) : real] ?? null;
-    c.fillStyle = '#11142D';
-    c.fillRect(0, 0, W, H);
-    if (first)
-        cover(c, first, 0, 0, W, 1250);
-    const g = c.createLinearGradient(0, 0, 0, 1250);
-    g.addColorStop(0, 'rgba(11,13,28,.22)');
-    g.addColorStop(0.4, 'rgba(11,13,28,.08)');
-    g.addColorStop(0.72, 'rgba(11,13,28,.86)');
-    g.addColorStop(1, '#11142D');
-    c.fillStyle = g;
-    c.fillRect(0, 0, W, 1251);
-    // Zona segura: las apps tapan unos 250 px arriba y 300 abajo.
-    if (logo) {
-        const lw = 300, lh = (lw * logo.naturalHeight) / logo.naturalWidth;
-        c.fillStyle = '#FEF8F0';
-        round(c, 70, 250, lw + 56, lh + 44, 34);
-        c.fill();
-        c.drawImage(logo, 98, 272, lw, lh);
-    }
-    const n = stops.length, rows = 196, top = 1560 - n * rows;
-    c.textBaseline = 'alphabetic';
-    c.font = '700 92px Poppins, sans-serif';
-    const lines = wrap(c, head, W - 140, 3), price = p.total ? `${(0, format_1.money)(Math.round(p.total / p.request.people))} ${(0, i18n_1.tr)('por persona')}` : (0, i18n_1.tr)('Gratis');
-    let y = top - 120 - (lines.length - 1) * 100;
-    c.fillStyle = '#FFFFFF';
-    for (const l of lines) {
-        c.fillText(l, 70, y);
-        y += 100;
-    }
-    c.fillStyle = '#FD1B70';
-    round(c, 70, y - 70, 230, 12, 6);
-    c.fill();
-    c.font = '500 40px "DM Sans", sans-serif';
-    c.fillStyle = '#E6E8F5';
-    c.fillText(fit(c, `${(0, format_1.capital)((0, format_1.longDate)(p.request.date))}, ${(0, i18n_1.tr)(catalog_1.ZONES[p.request.zone].name)}`, W - 140), 70, top - 22 + 10);
-    // Ruta punteada que une las paradas
-    c.strokeStyle = '#FD1B70';
-    c.lineWidth = 6;
-    c.setLineDash([14, 14]);
-    c.beginPath();
-    c.moveTo(148, top + 110);
-    c.lineTo(148, top + 110 + (n - 1) * rows);
-    c.stroke();
-    c.setLineDash([]);
-    stops.forEach((s, i) => {
-        const q = (0, catalog_1.placeById)(s.placeId), cy = top + 110 + i * rows, im = imgs[i];
-        c.save();
-        c.beginPath();
-        c.arc(148, cy, 78, 0, 7);
-        c.fillStyle = '#FFFFFF';
-        c.fill();
-        c.beginPath();
-        c.arc(148, cy, 70, 0, 7);
-        c.clip();
-        if (im)
-            cover(c, im, 78, cy - 70, 140, 140);
-        else {
-            c.fillStyle = COLORS[i % 5];
-            c.fillRect(78, cy - 70, 140, 140);
-        }
-        c.restore();
-        c.fillStyle = '#FECC06';
-        c.font = '700 34px "DM Sans", sans-serif';
-        c.fillText((0, format_1.clock)(s.start), 262, cy - 14);
-        c.fillStyle = '#FFFFFF';
-        c.font = '700 46px Poppins, sans-serif';
-        c.fillText(fit(c, q.name, W - 262 - 60), 262, cy + 42);
-    });
-    c.font = '700 46px Poppins, sans-serif';
-    const pw = c.measureText(price).width + 64;
-    c.fillStyle = '#FECC06';
-    round(c, 70, 1590, pw, 86, 43);
-    c.fill();
-    c.fillStyle = '#11142D';
-    c.fillText(price, 102, 1649);
-    c.font = '500 36px "DM Sans", sans-serif';
-    c.fillStyle = '#E6E8F5';
-    c.fillText((0, format_1.span)(p.end - p.start), 70 + pw + 30, 1646);
-    c.font = '700 38px "DM Sans", sans-serif';
-    c.fillStyle = '#FFFFFF';
-    c.fillText('queplan-app.vercel.app', 70, 1740);
-    // Crédito de las fotos con licencia, y aviso de las ilustrativas
-    const by = [...new Set(stops.flatMap((s, i) => { if (!imgs[i] || (0, photo_1.ambientOf)(s.placeId))
-            return []; const f = (0, photos_1.photo)(s.placeId.startsWith('ev:') ? (0, catalog_1.placeById)(s.placeId).photo ?? '' : s.placeId); return f ? [`${f.by} (${f.license})`] : []; }))], amb = stops.some((s) => (0, photo_1.ambientOf)(s.placeId));
-    c.font = '400 20px "DM Sans", sans-serif';
-    c.fillStyle = 'rgba(255,255,255,.62)';
-    wrap(c, `${by.length ? `${(0, i18n_1.tr)('Fotos')}: ${by.join(', ')}. ` : ''}${amb ? (0, i18n_1.tr)('Incluye imágenes ilustrativas.') : ''}`, W - 140, 3).forEach((l, i) => c.fillText(l, 70, 1790 + i * 26));
-    return new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.9));
+/** Barra que crece hasta su valor. */
+function Grow({ pct, color, h = 6 }) {
+    const { t } = (0, store_1.useStore)(), still = (0, kit_1.useReduceMotion)(), v = (0, react_1.useRef)(new react_native_1.Animated.Value(0)).current;
+    (0, react_1.useEffect)(() => { if (still) {
+        v.setValue(pct / 100);
+        return;
+    } const a = react_native_1.Animated.timing(v, { toValue: pct / 100, duration: 700, easing: react_native_1.Easing.out(react_native_1.Easing.cubic), useNativeDriver: true }); a.start(); return () => a.stop(); }, [pct, still, v]);
+    return react_1.default.createElement(react_native_1.View, { style: { height: h, borderRadius: h / 2, backgroundColor: t.line, overflow: 'hidden' } },
+        react_1.default.createElement(react_native_1.Animated.View, { style: { height: h, width: '100%', backgroundColor: color, transformOrigin: 'left center', transform: [{ scaleX: v }] } }));
 }
-/** Abre el menú de compartir del teléfono con la imagen, o la descarga si el navegador no puede. */
-async function shareImage(b, text) {
-    const f = new File([b], 'que-plan.jpg', { type: 'image/jpeg' }), nav = navigator;
-    if (nav.canShare?.({ files: [f] })) {
-        try {
-            await nav.share({ files: [f], text });
-            return 'compartida';
-        }
-        catch {
-            return 'nada';
-        }
-    }
-    saveImage(b);
-    return 'descargada';
+/** Duelo: planes completos frente a frente. */
+function Duel({ g, edit, pick, onPick, onSee }) {
+    const { t } = (0, store_1.useStore)(), n = (0, group_1.duel)(g), all = Math.max(1, n.reduce((a, b) => a + b, 0)), win = g.closed?.[0] ?? String(n.indexOf(Math.max(...n)));
+    return (react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, gap: 14 } },
+        react_1.default.createElement(kit_1.T, { kind: "head", heading: true }, g.closed ? 'Ganó este plan' : edit ? 'Vota por tu favorito' : 'Así va el duelo'),
+        g.options.map((q, i) => {
+            const k = String(i), on = edit ? pick === k : win === k, p = (0, group_2.groupPlan)(g, [k]);
+            if (g.closed && !on)
+                return null;
+            return (react_1.default.createElement(motion_1.Reveal, { key: k, i: i },
+                react_1.default.createElement(react_native_1.View, { style: [(0, kit_1.card)(t), { overflow: 'hidden', borderWidth: 3, borderColor: on ? t.route : 'transparent' }] },
+                    react_1.default.createElement(kit_1.Tap, { onPress: () => (edit ? onPick(k) : onSee(i)), ...(edit ? { role: 'radio', selected: on } : {}), label: `${(0, i18n_1.tr)(q.title)}. ${n[i]} votos` },
+                        react_1.default.createElement(react_native_1.View, { style: { height: 168, justifyContent: 'flex-end' } },
+                            react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } },
+                                react_1.default.createElement(photo_1.Pic, { id: (0, cover_1.coverOf)(p) })),
+                            react_1.default.createElement(photo_1.Shade, { to: 0.9 }),
+                            react_1.default.createElement(photo_1.Illus, { id: (0, cover_1.coverOf)(p) }),
+                            react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'flex-end', padding: 14, gap: 10 } },
+                                react_1.default.createElement(kit_1.T, { kind: "title", color: "#FFFFFF", style: { flex: 1 } }, q.title),
+                                react_1.default.createElement(react_native_1.View, { style: { width: 34, height: 34, borderRadius: 17, backgroundColor: on ? t.route : 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' } }, on ? react_1.default.createElement(kit_1.Icon, { name: "check", color: "#FFFFFF", size: 20 }) : react_1.default.createElement(kit_1.T, { kind: "label", raw: true, color: "#FFFFFF", style: { fontFamily: tokens_1.FONT.strong } }, 'ABCD'[i])))),
+                        react_1.default.createElement(react_native_1.View, { style: { padding: 14, gap: 6 } },
+                            p.stops.map((s) => react_1.default.createElement(react_native_1.View, { key: s.placeId, style: { flexDirection: 'row', gap: 8 } },
+                                react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.primary, style: { width: 78, fontFamily: tokens_1.FONT.strong } }, (0, format_1.clock)(s.start)),
+                                react_1.default.createElement(kit_1.T, { kind: "small", raw: true, lines: 1, style: { flex: 1 } }, (0, catalog_1.placeById)(s.placeId).name))),
+                            react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, p.total ? `Aprox. ${(0, format_2.money)(Math.round(p.total / p.request.people))} por persona` : 'Gratis'),
+                            react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', gap: 10 } },
+                                react_1.default.createElement(react_native_1.View, { style: { flex: 1 } },
+                                    react_1.default.createElement(Grow, { pct: (n[i] / all) * 100, color: on ? t.route : t.sub, h: 9 })),
+                                react_1.default.createElement(kit_1.T, { kind: "small" }, n[i] === 1 ? '1 voto' : `${n[i]} votos`)))),
+                    edit ? react_1.default.createElement(kit_1.Tap, { onPress: () => onSee(i), label: `${(0, i18n_1.tr)(q.title)}. ${(0, i18n_1.tr)('Ver detalles')}`, style: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderColor: t.line, borderRadius: tokens_1.RADIUS.s } },
+                        react_1.default.createElement(kit_1.T, { kind: "label", color: t.primary, style: { fontFamily: tokens_1.FONT.strong } }, "Ver detalles")) : null)));
+        })));
 }
-function saveImage(b) { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'que-plan.jpg'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 
 },
-"apps/mobile/src/ui/copy.js":(module,exports,require)=>{"use strict";
+"apps/mobile/src/ui/Envelope.js":(module,exports,require)=>{"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.copyText = copyText;
+exports.Envelope = Envelope;
+const react_1 = __importStar(require("react"));
 const react_native_1 = require("react-native");
-/** Copia en la web; en el teléfono abre el menú de compartir. */
-async function copyText(s) {
-    const c = globalThis.navigator?.clipboard;
-    try {
-        if (c)
-            await c.writeText(s);
-        else
-            await react_native_1.Share.share({ message: s });
-        return true;
-    }
-    catch {
-        return false;
-    }
+const react_native_svg_1 = __importStar(require("react-native-svg"));
+const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const brand_1 = require("apps/mobile/src/ui/brand.js");
+const deco_1 = require("apps/mobile/src/ui/deco.js");
+const kit_1 = require("apps/mobile/src/ui/kit.js");
+/** Sobre que se abre solo y deja asomar las fotos borrosas del plan. Con `out` las fotos terminan de salir, ya nítidas. */
+function Envelope({ width: W, ids, out }) {
+    const still = (0, kit_1.useReduceMotion)(), v = (0, react_1.useRef)(new react_native_1.Animated.Value(0)).current, k = W / 300, H = 380 * k;
+    (0, react_1.useEffect)(() => { const to = out ? 2 : 1; if (still) {
+        v.setValue(to);
+        return;
+    } const a = react_native_1.Animated.timing(v, { toValue: to, duration: out ? 800 : 1500, delay: out ? 0 : 250, easing: react_native_1.Easing.inOut(react_native_1.Easing.cubic), useNativeDriver: true }); a.start(); return () => a.stop(); }, [out, still, v]);
+    const on = (i, o) => v.interpolate({ inputRange: i, outputRange: o, extrapolate: 'clamp' }), full = { position: 'absolute', left: 0, top: 0, width: W, height: H };
+    const art = (d, fill, line) => react_1.default.createElement(react_native_svg_1.default, { width: W, height: H, viewBox: "0 0 300 380" },
+        react_1.default.createElement(react_native_svg_1.Path, { d: d, fill: fill }),
+        line ? react_1.default.createElement(react_native_svg_1.Path, { d: line, stroke: "#C99A00", strokeWidth: 1.5, fill: "none" }) : null);
+    const pics = ids.slice(0, 3).map((id, i, a) => ({ id, x: a.length === 1 ? 82 : a.length === 2 ? [28, 138][i] : [14, 148, 82][i], r: a.length === 1 ? -3 : [-9, 8, -2][i], up: i === 2 ? 30 : 0 }));
+    return (react_1.default.createElement(react_native_1.View, { accessible: true, accessibilityRole: "image", accessibilityLabel: (0, i18n_1.tr)('Sobre sorpresa'), style: { width: W, height: H, alignSelf: 'center' } },
+        react_1.default.createElement(react_native_1.Animated.View, { style: [full, { transformOrigin: `50% ${(170 / 380) * 100}%`, transform: [{ scaleY: on([0.35, 0.65], [0, 1]) }] }] },
+            art('M4 172L142 42q8-8 16 0l138 130z', '#FD1B70'),
+            react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', left: 92 * k, top: 82 * k, opacity: 0.9 } },
+                react_1.default.createElement(deco_1.Cut, { id: "papel_roto", w: 116 * k, h: 92 * k, style: { transform: [{ rotate: '-12deg' }] } }))),
+        react_1.default.createElement(react_native_1.View, { style: full }, art('M4 170h292v196q0 10-10 10H14q-10 0-10-10z', '#D9A900')),
+        pics.map((p, i) => (react_1.default.createElement(react_native_1.Animated.View, { key: p.id, style: { position: 'absolute', left: p.x * k, top: (150 - p.up) * k, transform: [{ translateY: on([0.55, 1, 2], [110 * k, (-28 - i * 8) * k, (-96 - i * 10) * k]) }] } },
+            react_1.default.createElement(deco_1.Polaroid, { id: p.id, w: 134 * k, h: 120 * k, rot: p.r, blur: out ? 0 : 11 })))),
+        react_1.default.createElement(react_native_1.View, { style: full }, art('M4 170l146 112 146-112v196q0 10-10 10H14q-10 0-10-10z', '#FECC06', 'M6 374l118-112M294 374L176 262')),
+        react_1.default.createElement(react_native_1.Animated.View, { style: [full, { transformOrigin: `50% ${(170 / 380) * 100}%`, transform: [{ scaleY: on([0, 0.35], [1, 0]) }], opacity: on([0.34, 0.36], [1, 0]) }] }, art('M4 170h292L158 292q-8 7-16 0z', '#F5BE00')),
+        react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', left: 105 * k, top: 236 * k } },
+            react_1.default.createElement(deco_1.Sway, { deg: 3 },
+                react_1.default.createElement(react_native_1.View, { style: { width: 90 * k, height: 90 * k, borderRadius: 45 * k, backgroundColor: '#FEF8F0', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 4px 12px rgba(17,20,45,0.25)' } },
+                    react_1.default.createElement(brand_1.QMark, { size: 54 * k }))))));
 }
 
 },
@@ -25502,6 +26481,8 @@ const format_1 = require("apps/mobile/src/core/format.js");
 const events_1 = require("apps/mobile/src/core/events.js");
 const i18n_1 = require("apps/mobile/src/core/i18n.js");
 const store_1 = require("apps/mobile/src/state/store.js");
+const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const motion_1 = require("apps/mobile/src/ui/motion.js");
 const kit_1 = require("apps/mobile/src/ui/kit.js");
 const photo_1 = require("apps/mobile/src/ui/photo.js");
 const events_2 = require("apps/mobile/src/ui/events.js");
@@ -25559,7 +26540,16 @@ function Results() {
                     react_1.default.createElement(kit_1.T, { color: t.sub }, `${(0, format_1.capital)((0, format_1.longDate)(r.date))}. ${understood.length ? 'Entendimos: ' + understood.map(i18n_1.tr).join(', ') + '.' : r.budget === null ? 'Sin límite de gasto.' : `Tope de ${r.budget === 0 ? '$0' : (0, format_1.money)((0, engine_1.groupBudget)(r))} para todo el grupo.`}`),
                     shifted ? react_1.default.createElement(kit_1.T, { kind: "label", color: t.primary }, `Para cerrar como querías conviene empezar a la${Math.floor(shifted / 60) % 12 === 1 ? '' : 's'} ${(0, format_1.clock)(shifted)}`) : null,
                     missing.length ? react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, `No cupo o todavía no tenemos: ${missing.map((c) => (0, i18n_1.tr)(catalog_1.CATEGORIES[c]).toLowerCase()).join(', ')}.`) : null),
-                result.plans.map((p) => react_1.default.createElement(PlanCard, { key: p.id, plan: p, onPress: () => open(p), onEdit: () => { putPlan(p); router.push(`/armar/${p.id}`); } })),
+                react_1.default.createElement(kit_1.Tap, { onPress: () => router.push('/elegir'), label: "Elegir deslizando", style: { borderRadius: tokens_1.RADIUS.l, backgroundColor: t.primary, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14, overflow: 'hidden' } },
+                    react_1.default.createElement(motion_1.Pulse, { color: t.sun, size: 50 },
+                        react_1.default.createElement(react_native_1.View, { style: { width: 50, height: 50, borderRadius: 25, backgroundColor: t.sun, alignItems: 'center', justifyContent: 'center' } },
+                            react_1.default.createElement(kit_1.Icon, { name: "heart", color: t.onSun }))),
+                    react_1.default.createElement(react_native_1.View, { style: { flex: 1, minWidth: 0 } },
+                        react_1.default.createElement(kit_1.T, { kind: "head", color: t.onPrimary }, "Elegir deslizando"),
+                        react_1.default.createElement(kit_1.T, { kind: "small", color: t.onPrimary }, "Hasta 6 opciones a tu medida. Guarda las que te laten y que voten tus amigos")),
+                    react_1.default.createElement(kit_1.Icon, { name: "next", color: t.onPrimary })),
+                result.plans.map((p, i) => react_1.default.createElement(motion_1.Reveal, { key: p.id, i: i },
+                    react_1.default.createElement(PlanCard, { plan: p, onPress: () => open(p), onEdit: () => { putPlan(p); router.push(`/armar/${p.id}`); } }))),
                 react_1.default.createElement(kit_1.Btn, { title: "Prefiero elegir cada parada", icon: "plus", tone: "quiet", onPress: () => router.push('/armar/nuevo') }),
                 today.length ? react_1.default.createElement(react_native_1.View, { style: { gap: 12 } },
                     react_1.default.createElement(deco_1.Title, { kind: "title" }, "Ese d\u00EDa tambi\u00E9n hay"),
@@ -26272,78 +27262,6 @@ function Surprise() {
 }
 
 },
-"apps/mobile/src/ui/Envelope.js":(module,exports,require)=>{"use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
-    Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function(o, v) {
-    o["default"] = v;
-});
-var __importStar = (this && this.__importStar) || (function () {
-    var ownKeys = function(o) {
-        ownKeys = Object.getOwnPropertyNames || function (o) {
-            var ar = [];
-            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
-            return ar;
-        };
-        return ownKeys(o);
-    };
-    return function (mod) {
-        if (mod && mod.__esModule) return mod;
-        var result = {};
-        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
-        __setModuleDefault(result, mod);
-        return result;
-    };
-})();
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.Envelope = Envelope;
-const react_1 = __importStar(require("react"));
-const react_native_1 = require("react-native");
-const react_native_svg_1 = __importStar(require("react-native-svg"));
-const i18n_1 = require("apps/mobile/src/core/i18n.js");
-const brand_1 = require("apps/mobile/src/ui/brand.js");
-const deco_1 = require("apps/mobile/src/ui/deco.js");
-const kit_1 = require("apps/mobile/src/ui/kit.js");
-/** Sobre que se abre solo y deja asomar las fotos borrosas del plan. Con `out` las fotos terminan de salir, ya nítidas. */
-function Envelope({ width: W, ids, out }) {
-    const still = (0, kit_1.useReduceMotion)(), v = (0, react_1.useRef)(new react_native_1.Animated.Value(0)).current, k = W / 300, H = 380 * k;
-    (0, react_1.useEffect)(() => { const to = out ? 2 : 1; if (still) {
-        v.setValue(to);
-        return;
-    } const a = react_native_1.Animated.timing(v, { toValue: to, duration: out ? 800 : 1500, delay: out ? 0 : 250, easing: react_native_1.Easing.inOut(react_native_1.Easing.cubic), useNativeDriver: true }); a.start(); return () => a.stop(); }, [out, still, v]);
-    const on = (i, o) => v.interpolate({ inputRange: i, outputRange: o, extrapolate: 'clamp' }), full = { position: 'absolute', left: 0, top: 0, width: W, height: H };
-    const art = (d, fill, line) => react_1.default.createElement(react_native_svg_1.default, { width: W, height: H, viewBox: "0 0 300 380" },
-        react_1.default.createElement(react_native_svg_1.Path, { d: d, fill: fill }),
-        line ? react_1.default.createElement(react_native_svg_1.Path, { d: line, stroke: "#C99A00", strokeWidth: 1.5, fill: "none" }) : null);
-    const pics = ids.slice(0, 3).map((id, i, a) => ({ id, x: a.length === 1 ? 82 : a.length === 2 ? [28, 138][i] : [14, 148, 82][i], r: a.length === 1 ? -3 : [-9, 8, -2][i], up: i === 2 ? 30 : 0 }));
-    return (react_1.default.createElement(react_native_1.View, { accessible: true, accessibilityRole: "image", accessibilityLabel: (0, i18n_1.tr)('Sobre sorpresa'), style: { width: W, height: H, alignSelf: 'center' } },
-        react_1.default.createElement(react_native_1.Animated.View, { style: [full, { transformOrigin: `50% ${(170 / 380) * 100}%`, transform: [{ scaleY: on([0.35, 0.65], [0, 1]) }] }] },
-            art('M4 172L142 42q8-8 16 0l138 130z', '#FD1B70'),
-            react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', left: 92 * k, top: 82 * k, opacity: 0.9 } },
-                react_1.default.createElement(deco_1.Cut, { id: "papel_roto", w: 116 * k, h: 92 * k, style: { transform: [{ rotate: '-12deg' }] } }))),
-        react_1.default.createElement(react_native_1.View, { style: full }, art('M4 170h292v196q0 10-10 10H14q-10 0-10-10z', '#D9A900')),
-        pics.map((p, i) => (react_1.default.createElement(react_native_1.Animated.View, { key: p.id, style: { position: 'absolute', left: p.x * k, top: (150 - p.up) * k, transform: [{ translateY: on([0.55, 1, 2], [110 * k, (-28 - i * 8) * k, (-96 - i * 10) * k]) }] } },
-            react_1.default.createElement(deco_1.Polaroid, { id: p.id, w: 134 * k, h: 120 * k, rot: p.r, blur: out ? 0 : 11 })))),
-        react_1.default.createElement(react_native_1.View, { style: full }, art('M4 170l146 112 146-112v196q0 10-10 10H14q-10 0-10-10z', '#FECC06', 'M6 374l118-112M294 374L176 262')),
-        react_1.default.createElement(react_native_1.Animated.View, { style: [full, { transformOrigin: `50% ${(170 / 380) * 100}%`, transform: [{ scaleY: on([0, 0.35], [1, 0]) }], opacity: on([0.34, 0.36], [1, 0]) }] }, art('M4 170h292L158 292q-8 7-16 0z', '#F5BE00')),
-        react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', left: 105 * k, top: 236 * k } },
-            react_1.default.createElement(deco_1.Sway, { deg: 3 },
-                react_1.default.createElement(react_native_1.View, { style: { width: 90 * k, height: 90 * k, borderRadius: 45 * k, backgroundColor: '#FEF8F0', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 4px 12px rgba(17,20,45,0.25)' } },
-                    react_1.default.createElement(brand_1.QMark, { size: 54 * k }))))));
-}
-
-},
 "apps/mobile/src/screens/Welcome.js":(module,exports,require)=>{"use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -26478,11 +27396,13 @@ const kit_1 = require("apps/mobile/src/ui/kit.js");
 const photo_1 = require("apps/mobile/src/ui/photo.js");
 const places_1 = require("apps/mobile/src/ui/places.js");
 const cover_1 = require("apps/mobile/src/ui/cover.js");
+const Arrival_1 = require("apps/mobile/src/ui/Arrival.js");
+const motion_1 = require("apps/mobile/src/ui/motion.js");
 const ANSWER = [['si', 'Voy'], ['quiza', 'Quizá'], ['no', 'No puedo']];
 const TINT = ['#272FDA', '#C90E52', '#005C4B', '#5E2A99', '#A3340B', '#11142D'];
 function GroupScreen() {
     const { id = '' } = (0, expo_router_1.useLocalSearchParams)(), { t, secret, name, setName, addGroup, putPlan, isSaved, toggleSaved, request } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)();
-    const [g, setG] = (0, react_1.useState)(null), [err, setErr] = (0, react_1.useState)(''), [picks, setPicks] = (0, react_1.useState)([]), [going, setGoing] = (0, react_1.useState)(null), [busy, setBusy] = (0, react_1.useState)(false), [swap, setSwap] = (0, react_1.useState)(null), [see, setSee] = (0, react_1.useState)(null), [edit, setEdit] = (0, react_1.useState)(false), touched = (0, react_1.useRef)(false), left = (0, react_1.useRef)(40);
+    const [g, setG] = (0, react_1.useState)(null), [err, setErr] = (0, react_1.useState)(''), [picks, setPicks] = (0, react_1.useState)([]), [going, setGoing] = (0, react_1.useState)(null), [busy, setBusy] = (0, react_1.useState)(false), [swap, setSwap] = (0, react_1.useState)(null), [see, setSee] = (0, react_1.useState)(null), [edit, setEdit] = (0, react_1.useState)(false), touched = (0, react_1.useRef)(false), [inside, setInside] = (0, react_1.useState)(false), left = (0, react_1.useRef)(40);
     const take = (0, react_1.useCallback)((x) => {
         setG(x);
         setErr('');
@@ -26490,11 +27410,11 @@ function GroupScreen() {
         if (x.closed)
             touched.current = false;
         if (!touched.current) {
-            setPicks(me ? me.picks : x.plan.stops.map((s) => s.id));
+            setPicks(me ? me.picks : x.options ? ['0'] : x.plan.stops.map((s) => s.id));
             setGoing(me ? me.going : null);
             setEdit(!me && !x.closed);
         }
-        addGroup({ id: x.id, title: x.plan.title, date: x.plan.date, mine: x.host });
+        addGroup({ id: x.id, title: x.options ? `Duelo de ${x.options.length} planes` : x.plan.title, date: x.plan.date, mine: x.host, ...(x.slug ? { slug: x.slug } : {}) });
     }, []);
     const pull = (0, react_1.useCallback)(async () => { const r = await (0, group_1.readGroup)(id, secret); if ((0, net_1.failed)(r))
         setErr((e) => e || r.error);
@@ -26517,7 +27437,7 @@ function GroupScreen() {
                     react_1.default.createElement(kit_1.T, { color: t.sub }, err === 'No existe' ? 'Las votaciones se borran solas a los 90 días. Pide un enlace nuevo o arma tu propio plan.' : err),
                     react_1.default.createElement(kit_1.Btn, { title: "Intentar otra vez", onPress: () => { setErr(''); void pull(); } }),
                     react_1.default.createElement(kit_1.Btn, { title: "Armar mi plan", tone: "quiet", onPress: () => router.navigate('/crear') })) : null)));
-    const win = (0, group_1.winners)(g), plan = (0, group_1.groupPlan)(g), me = g.votes.find((v) => v.me), yes = g.votes.filter((v) => v.going === 'si').length, maybe = g.votes.filter((v) => v.going === 'quiza').length, mine = (0, group_1.groupPlan)(g, picks.length === g.plan.stops.length ? picks : win);
+    const win = (0, group_1.winners)(g), plan = (0, group_1.groupPlan)(g), me = g.votes.find((v) => v.me), yes = g.votes.filter((v) => v.going === 'si').length, maybe = g.votes.filter((v) => v.going === 'quiza').length, mine = (0, group_1.groupPlan)(g, picks.length === (g.options ? 1 : g.plan.stops.length) ? picks : win), many = g.options?.length ?? 0, dress = { ...(g.theme ? { theme: g.theme } : {}), ...(g.note ? { note: g.note } : {}), ...(g.slug ? { slug: g.slug } : {}), ...(many ? { many } : {}) };
     const choose = (i, x) => { touched.current = true; setPicks((p) => p.map((y, j) => (j === i ? x : y === x ? g.plan.stops[j].id : y))); };
     const vote = async () => {
         if (!going) {
@@ -26539,6 +27459,7 @@ function GroupScreen() {
         (0, net_1.track)('voto', { respuesta: going });
         take(r);
         setEdit(false);
+        (0, motion_1.party)();
         (0, notice_1.notify)({ text: 'Tu voto quedó guardado' });
     };
     const close = async () => { setBusy(true); const r = await (0, group_1.closeGroup)(g.id, secret, win); setBusy(false); if ((0, net_1.failed)(r))
@@ -26547,8 +27468,10 @@ function GroupScreen() {
         touched.current = false;
         take(r);
         setEdit(false);
+        (0, motion_1.party)();
         (0, net_1.track)('grupo_cerrado', { personas: g.votes.length });
     } };
+    const openOption = (i) => { const p = { ...(0, group_1.groupPlan)(g, [String(i)]), id: `grupo-${g.id}-op${i}` }; putPlan(p); router.push(`/plan/${p.id}`); };
     const openPlan = () => { const p = { ...plan, id: `grupo-${g.id}-${win.join('.').slice(0, 60)}` }; putPlan(p); router.push(`/plan/${p.id}`); };
     const face = (v, i, s = 34) => react_1.default.createElement(react_native_1.View, { key: i, accessibilityLabel: v.name, style: { width: s, height: s, borderRadius: s / 2, backgroundColor: v.going === 'no' ? t.sub : TINT[i % TINT.length], borderWidth: 2, borderColor: t.card, alignItems: 'center', justifyContent: 'center', marginLeft: -7 } },
         react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: "#FFFFFF", style: { fontSize: s * 0.42, lineHeight: s * 0.56, fontFamily: tokens_1.FONT.strong } }, (v.name[0] ?? '?').toUpperCase()));
@@ -26558,11 +27481,12 @@ function GroupScreen() {
             react_1.default.createElement(react_native_1.View, { style: { height: 250, marginHorizontal: 16, borderRadius: tokens_1.RADIUS.l, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: '#0B0D1C' } },
                 react_1.default.createElement(react_native_1.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } },
                     react_1.default.createElement(photo_1.Pic, { id: (0, cover_1.coverOf)(plan) })),
-                react_1.default.createElement(photo_1.Shade, { to: 0.92 }),
+                react_1.default.createElement(photo_1.Shade, { from: 0.34, to: 0.94 }),
                 react_1.default.createElement(photo_1.Illus, { id: (0, cover_1.coverOf)(plan) }),
                 react_1.default.createElement(react_native_1.View, { style: { padding: 18, gap: 4 } },
                     react_1.default.createElement(kit_1.T, { kind: "small", color: "#FECC06", style: { fontFamily: tokens_1.FONT.strong } }, g.host ? 'Tú invitas' : `${g.by} te invita`),
-                    react_1.default.createElement(deco_1.Title, { kind: "title", size: 29, color: "#FFFFFF" }, g.plan.title),
+                    react_1.default.createElement(deco_1.Title, { kind: "title", size: 29, color: "#FFFFFF" }, many && !g.closed ? `Escojan entre ${many} planes` : plan.title),
+                    g.note ? react_1.default.createElement(kit_1.T, { raw: true, color: "#FFFFFF", lines: 3 }, g.note) : null,
                     react_1.default.createElement(kit_1.T, { color: "#E6E8F5" }, `${(0, format_1.capital)((0, format_1.longDate)(g.plan.date))}, ${(0, format_1.clock)(g.plan.start)}`))),
             react_1.default.createElement(react_native_1.View, { style: { marginHorizontal: 20, ...(0, kit_1.card)(t), padding: 16, gap: 10 } },
                 react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', gap: 12 } },
@@ -26576,7 +27500,7 @@ function GroupScreen() {
                 react_1.default.createElement(react_native_1.TextInput, { value: name, onChangeText: setName, maxLength: 24, accessibilityLabel: (0, i18n_1.tr)('Tu nombre'), placeholder: (0, i18n_1.tr)('Tu nombre'), placeholderTextColor: t.sub, style: { height: 54, borderRadius: tokens_1.RADIUS.m, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, paddingHorizontal: 16, fontFamily: tokens_1.FONT.body, fontSize: 17, color: t.ink } }),
                 react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', gap: 8 } }, ANSWER.map(([k, l]) => react_1.default.createElement(kit_1.Tap, { key: k, role: "radio", selected: going === k, label: l, onPress: () => { touched.current = true; setGoing(k); }, style: { flex: 1, minHeight: 52, borderRadius: tokens_1.RADIUS.pill, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: going === k ? t.primary : t.line, backgroundColor: going === k ? t.primary : t.card } },
                     react_1.default.createElement(kit_1.T, { kind: "label", center: true, color: going === k ? t.onPrimary : t.ink, style: { fontFamily: tokens_1.FONT.strong } }, l))))) : null,
-            g.plan.stops.map((s, i) => {
+            g.options ? react_1.default.createElement(Arrival_1.Duel, { g: g, edit: edit, pick: picks[0], onPick: (x) => { touched.current = true; setPicks([x]); }, onSee: openOption }) : g.plan.stops.map((s, i) => {
                 const list = (0, group_1.tally)(g, i), mx = Math.max(1, ...list.map((x) => x.n)), opts = edit && picks[i] && !list.some((x) => x.id === picks[i]) ? [...list, { id: picks[i], n: 0 }] : list, shown = g.closed ? opts.filter((x) => x.id === win[i]) : opts;
                 return (react_1.default.createElement(react_native_1.View, { key: s.id + i, style: { paddingHorizontal: 20, gap: 10 } },
                     react_1.default.createElement(kit_1.T, { kind: "head", heading: true }, s.fixed ? `Parada ${i + 1}: la función no se mueve` : edit ? `Parada ${i + 1}: elige una` : `Parada ${i + 1}`),
@@ -26591,8 +27515,8 @@ function GroupScreen() {
                                     react_1.default.createElement(kit_1.T, { kind: "label", lines: 2, style: { fontFamily: tokens_1.FONT.strong } }, p.name),
                                     react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub, lines: 1 }, (0, places_1.priceText)(p, request.foreign)),
                                     react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
-                                        react_1.default.createElement(react_native_1.View, { style: { flex: 1, height: 6, borderRadius: 3, backgroundColor: t.line, overflow: 'hidden' } },
-                                            react_1.default.createElement(react_native_1.View, { style: { height: 6, width: `${(n / mx) * 100}%`, backgroundColor: on ? t.primary : t.sub } })),
+                                        react_1.default.createElement(react_native_1.View, { style: { flex: 1 } },
+                                            react_1.default.createElement(Arrival_1.Grow, { pct: (n / mx) * 100, color: on ? t.primary : t.sub })),
                                         react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, n === 1 ? '1 voto' : `${n} votos`)))),
                             react_1.default.createElement(kit_1.Tap, { onPress: () => setSee(x), label: `${p.name}. ${(0, i18n_1.tr)('Ver detalles')}`, style: { width: 46, alignItems: 'center', justifyContent: 'center' } }, on ? react_1.default.createElement(kit_1.Icon, { name: "check", color: t.primary, size: 22 }) : react_1.default.createElement(kit_1.Icon, { name: "next", color: t.sub, size: 18 }))));
                     }),
@@ -26612,20 +27536,229 @@ function GroupScreen() {
             react_1.default.createElement(react_native_1.View, { style: { paddingHorizontal: 20, gap: 10 } },
                 !g.closed && !edit ? react_1.default.createElement(kit_1.Btn, { title: me ? 'Cambiar mi voto' : 'Votar', tone: "quiet", onPress: () => { touched.current = true; setEdit(true); } }) : null,
                 edit ? null : react_1.default.createElement(react_1.default.Fragment, null,
-                    react_1.default.createElement(kit_1.Btn, { title: "Invitar por WhatsApp", icon: "share", tone: "quiet", onPress: () => (0, kit_1.open)((0, links_1.whatsappUrl)((0, Invite_1.inviteText)(g.plan.title, g.plan.date, g.id))) }),
-                    react_1.default.createElement(kit_1.Btn, { title: "Copiar enlace", tone: "quiet", onPress: () => void (0, copy_1.copyText)((0, group_1.groupLink)(g.id)).then((ok) => (0, notice_1.notify)({ text: ok ? 'Enlace copiado' : 'No se pudo copiar. Mantén presionado el enlace.' })) })),
+                    react_1.default.createElement(kit_1.Btn, { title: "Invitar por WhatsApp", icon: "share", tone: "quiet", onPress: () => (0, kit_1.open)((0, links_1.whatsappUrl)((0, Invite_1.inviteText)(g.plan.title, g.plan.date, g.id, dress))) }),
+                    react_1.default.createElement(kit_1.Btn, { title: "Copiar enlace", tone: "quiet", onPress: () => void (0, copy_1.copyText)((0, group_1.groupLink)(g.id, g.slug)).then((ok) => (0, notice_1.notify)({ text: ok ? 'Enlace copiado' : 'No se pudo copiar. Mantén presionado el enlace.' })) })),
                 g.host && !g.closed && !edit ? react_1.default.createElement(kit_1.Btn, { title: busy ? 'Cerrando' : 'Cerrar votación con lo que va ganando', tone: "sun", disabled: busy, onPress: () => void close() }) : null,
                 g.host || edit ? null : react_1.default.createElement(kit_1.Btn, { title: "Armar mi propio plan", tone: "sun", after: "arrow", onPress: () => { (0, net_1.track)('desde_grupo'); router.navigate('/crear'); } }),
                 react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub }, "Quien tenga el enlace ve los nombres y votos. Se borra solo a los 90 d\u00EDas."))),
         edit ? react_1.default.createElement(react_native_1.View, { style: { padding: 12, paddingBottom: 18, paddingHorizontal: 20, borderTopWidth: 1, borderColor: t.line, backgroundColor: t.card } },
             react_1.default.createElement(kit_1.Btn, { title: busy ? 'Enviando' : 'Enviar mi voto', disabled: busy || !name.trim(), onPress: () => void vote() })) : null,
-        react_1.default.createElement(kit_1.Sheet, { open: swap !== null, onClose: () => setSwap(null), title: "Proponer otro lugar" }, swap === null ? null : (0, engine_1.alternatives)(mine, swap).filter((a) => (0, catalog_1.hasPlace)(a.place.id) && !picks.includes(a.place.id)).map(({ place: p, plan: q }) => react_1.default.createElement(kit_1.Tap, { key: p.id, onPress: () => { choose(swap, p.id); setSwap(null); }, label: p.name, style: { flexDirection: 'row', alignItems: 'center', gap: 12 } },
+        react_1.default.createElement(kit_1.Sheet, { open: swap !== null, onClose: () => setSwap(null), title: "Proponer otro lugar" }, swap === null || many ? null : (0, engine_1.alternatives)(mine, swap).filter((a) => (0, catalog_1.hasPlace)(a.place.id) && !picks.includes(a.place.id)).map(({ place: p, plan: q }) => react_1.default.createElement(kit_1.Tap, { key: p.id, onPress: () => { choose(swap, p.id); setSwap(null); }, label: p.name, style: { flexDirection: 'row', alignItems: 'center', gap: 12 } },
             react_1.default.createElement(react_native_1.View, { style: { width: 64, height: 64, borderRadius: 14, overflow: 'hidden', backgroundColor: '#11142D' } },
                 react_1.default.createElement(photo_1.Pic, { id: p.id })),
             react_1.default.createElement(react_native_1.View, { style: { flex: 1, minWidth: 0 } },
                 react_1.default.createElement(kit_1.T, { kind: "label", lines: 1 }, p.name),
                 react_1.default.createElement(kit_1.T, { kind: "small", color: t.sub, lines: 2 }, q.issues[0] ?? p.blurb))))),
-        react_1.default.createElement(places_1.PlaceSheet, { id: see, onClose: () => setSee(null) })));
+        react_1.default.createElement(places_1.PlaceSheet, { id: see, onClose: () => setSee(null) }),
+        !inside && !g.host && !me ? react_1.default.createElement(Arrival_1.Arrival, { g: g, onEnter: () => { touched.current = false; setInside(true); } }) : null));
+}
+
+},
+"apps/mobile/src/screens/Elegir.js":(module,exports,require)=>{"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Elegir = Elegir;
+const expo_router_1 = require("expo-router");
+const react_1 = __importStar(require("react"));
+const react_native_1 = require("react-native");
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const format_1 = require("apps/mobile/src/core/format.js");
+const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const net_1 = require("apps/mobile/src/core/net.js");
+const tailor_1 = require("apps/mobile/src/core/tailor.js");
+const tokens_1 = require("apps/mobile/src/design/tokens.js");
+const store_1 = require("apps/mobile/src/state/store.js");
+const cover_1 = require("apps/mobile/src/ui/cover.js");
+const deco_1 = require("apps/mobile/src/ui/deco.js");
+const Invite_1 = require("apps/mobile/src/ui/Invite.js");
+const kit_1 = require("apps/mobile/src/ui/kit.js");
+const motion_1 = require("apps/mobile/src/ui/motion.js");
+const photo_1 = require("apps/mobile/src/ui/photo.js");
+/** Lo ya deslizado se conserva al ir a ver un plan y volver. */
+let kept = { key: '', i: 0, yes: [] };
+function Elegir() {
+    const { t, request: r, result, putPlan, isSaved, toggleSaved } = (0, store_1.useStore)(), router = (0, expo_router_1.useRouter)(), key = JSON.stringify(r);
+    const all = (0, react_1.useMemo)(() => (0, tailor_1.tailor)(r, 6, result.plans.length && result.plans[0].request.date === r.date && result.plans[0].request.zone === r.zone ? result.plans : undefined), [key]);
+    const was = kept.key === key ? kept : { key, i: 0, yes: [] };
+    const [i, setI] = (0, react_1.useState)(was.i), [yes, setYes] = (0, react_1.useState)(was.yes), [invite, setInvite] = (0, react_1.useState)(false);
+    kept = { key, i, yes };
+    const now = all[i], liked = all.filter((x) => yes.includes(x.plan.id)), see = (x) => { putPlan(x.plan); router.push(`/plan/${x.plan.id}`); };
+    const pass = (like) => { const c = all[i]; if (!c)
+        return; (0, kit_1.buzz)(); const list = like ? [...yes, c.plan.id] : yes; setYes(list); setI(i + 1); if (i + 1 >= all.length && list.length) {
+        (0, motion_1.party)();
+        (0, net_1.track)('mazo_terminado', { gustaron: list.length });
+    } };
+    const again = () => { setI(0); setYes([]); };
+    return (react_1.default.createElement(react_native_1.View, { style: { flex: 1, backgroundColor: t.bg } },
+        react_1.default.createElement(kit_1.Header, { title: "A tu medida", onBack: () => router.back() }),
+        !all.length ? react_1.default.createElement(react_native_1.View, { style: { padding: 24, gap: 16 } },
+            react_1.default.createElement(deco_1.Title, { kind: "title" }, "Con esas condiciones no sale un plan"),
+            react_1.default.createElement(kit_1.Btn, { title: "Cambiar condiciones", onPress: () => router.navigate('/crear') })) : now ? (react_1.default.createElement(react_native_1.View, { style: { flex: 1, paddingHorizontal: 16, paddingBottom: 14, gap: 12 } },
+            react_1.default.createElement(react_native_1.View, { accessibilityLabel: (0, i18n_1.tr)(`Opción ${i + 1} de ${all.length}`), style: { flexDirection: 'row', gap: 5 } }, all.map((x, k) => react_1.default.createElement(react_native_1.View, { key: x.plan.id, style: { flex: 1, height: 5, borderRadius: 3, backgroundColor: k < i ? (yes.includes(x.plan.id) ? t.route : t.sub) : k === i ? t.primary : t.line } }))),
+            react_1.default.createElement(Deck, { key: now.plan.id, now: now, next: all[i + 1], onPass: pass, onOpen: () => see(now) }))) : (react_1.default.createElement(react_native_1.ScrollView, { style: { flex: 1 }, contentContainerStyle: { padding: 20, paddingTop: 4, gap: 18, paddingBottom: 32 } },
+            react_1.default.createElement(react_native_1.View, { style: { gap: 6 } },
+                react_1.default.createElement(deco_1.Title, { spark: true }, liked.length ? (liked.length === 1 ? 'Te latió uno' : `Te latieron ${liked.length}`) : 'Ninguno te convenció'),
+                react_1.default.createElement(kit_1.T, { color: t.sub }, liked.length > 1 ? 'Escoge tú o manda los finalistas para que decidan tus amigos.' : liked.length ? 'Ábrelo para ver la ruta o cambiarle algo.' : 'Cambia el día, la zona o el presupuesto y te traemos otros.')),
+            liked.map((x, k) => react_1.default.createElement(motion_1.Reveal, { key: x.plan.id, i: k },
+                react_1.default.createElement(react_native_1.View, { style: [(0, kit_1.card)(t), { overflow: 'hidden' }] },
+                    react_1.default.createElement(kit_1.Tap, { onPress: () => see(x), label: `${(0, i18n_1.tr)(x.plan.title)}. ${(0, i18n_1.tr)('Ver plan')}`, style: { flexDirection: 'row', alignItems: 'center', gap: 14 } },
+                        react_1.default.createElement(react_native_1.View, { style: { width: 112, height: 128, backgroundColor: '#11142D' } },
+                            react_1.default.createElement(photo_1.Pic, { id: (0, cover_1.coverOf)(x.plan) }),
+                            react_1.default.createElement(photo_1.Illus, { id: (0, cover_1.coverOf)(x.plan), short: true, style: { left: 6, top: 6 } })),
+                        react_1.default.createElement(react_native_1.View, { style: { flex: 1, minWidth: 0, gap: 3, paddingRight: 8 } },
+                            react_1.default.createElement(kit_1.T, { kind: "small", color: t.primary, style: { fontFamily: tokens_1.FONT.strong } }, x.label),
+                            react_1.default.createElement(kit_1.T, { kind: "head", lines: 2 }, x.plan.title),
+                            react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: t.sub, lines: 2 }, `${(0, format_1.clock)(x.plan.start)}, ${(0, format_1.span)(x.plan.end - x.plan.start)}, ${x.plan.total ? (0, format_1.money)(x.plan.total) : (0, i18n_1.tr)('Gratis')}`)),
+                        react_1.default.createElement(react_native_1.View, { style: { paddingRight: 14 } },
+                            react_1.default.createElement(kit_1.Icon, { name: "next", color: t.sub, size: 18 })))))),
+            liked.length > 1 ? react_1.default.createElement(kit_1.Btn, { title: "Que decidan tus amigos", icon: "vote", tone: "sun", style: { minHeight: 60 }, onPress: () => setInvite(true) }) : null,
+            liked.length === 1 ? react_1.default.createElement(kit_1.Btn, { title: "Ver plan", after: "arrow", style: { minHeight: 60 }, onPress: () => see(liked[0]) }) : null,
+            liked.some((x) => !isSaved(x.plan.id)) ? react_1.default.createElement(kit_1.Btn, { title: liked.length > 1 ? 'Guardar todos' : 'Guardar plan', icon: "heart", tone: "quiet", onPress: () => liked.filter((x) => !isSaved(x.plan.id)).forEach((x) => toggleSaved(x.plan)) }) : null,
+            react_1.default.createElement(kit_1.Btn, { title: "Volver a ver las opciones", icon: "swap", tone: "quiet", onPress: again }),
+            react_1.default.createElement(kit_1.Btn, { title: "Cambiar condiciones", tone: "quiet", onPress: () => router.navigate('/crear') }))),
+        liked.length > 1 ? react_1.default.createElement(Invite_1.Invite, { plans: liked.slice(0, 4).map((x) => x.plan), open: invite, onClose: () => setInvite(false) }) : null));
+}
+/** Tarjeta que se arrastra. Los botones de abajo hacen lo mismo sin gestos. */
+function Deck({ now, next, onPass, onOpen }) {
+    const { t } = (0, store_1.useStore)(), still = (0, kit_1.useReduceMotion)(), x = (0, react_1.useRef)(new react_native_1.Animated.Value(0)).current, up = (0, react_1.useRef)(new react_native_1.Animated.Value(0)).current, at = (0, react_1.useRef)({ x: 0, y: 0, dx: 0, gone: false });
+    (0, react_1.useEffect)(() => { if (still) {
+        up.setValue(1);
+        return;
+    } const a = react_native_1.Animated.timing(up, { toValue: 1, duration: 380, easing: react_native_1.Easing.out(react_native_1.Easing.back(1.4)), useNativeDriver: true }); a.start(); return () => a.stop(); }, [still, up]);
+    const leave = (like) => { if (at.current.gone)
+        return; at.current.gone = true; if (still) {
+        onPass(like);
+        return;
+    } react_native_1.Animated.timing(x, { toValue: like ? 620 : -620, duration: 300, easing: react_native_1.Easing.out(react_native_1.Easing.cubic), useNativeDriver: true }).start(() => onPass(like)); };
+    const end = () => { const d = at.current.dx; if (Math.abs(d) > 95) {
+        leave(d > 0);
+        return;
+    } if (Math.abs(d) < 6) {
+        onOpen();
+        return;
+    } react_native_1.Animated.timing(x, { toValue: 0, duration: 260, easing: react_native_1.Easing.out(react_native_1.Easing.back(1.6)), useNativeDriver: true }).start(); };
+    const on = (i, o) => x.interpolate({ inputRange: i, outputRange: o, extrapolate: 'clamp' }), p = now.plan;
+    const mark = (text, like) => react_1.default.createElement(react_native_1.Animated.View, { pointerEvents: "none", style: { position: 'absolute', top: 84, [like ? 'left' : 'right']: 22, opacity: on(like ? [20, 110] : [-110, -20], like ? [0, 1] : [1, 0]), transform: [{ rotate: like ? '-12deg' : '12deg' }] } },
+        react_1.default.createElement(react_native_1.View, { style: { borderRadius: 12, paddingHorizontal: 16, paddingVertical: 6, backgroundColor: like ? '#FD1B70' : '#11142D', borderWidth: 3, borderColor: '#FFFFFF' } },
+            react_1.default.createElement(kit_1.T, { kind: "title", color: "#FFFFFF" }, text)));
+    return (react_1.default.createElement(react_1.default.Fragment, null,
+        react_1.default.createElement(react_native_1.View, { style: { flex: 1, minHeight: 0 } },
+            next ? react_1.default.createElement(react_native_1.View, { accessibilityElementsHidden: true, pointerEvents: "none", style: { position: 'absolute', top: 14, left: 10, right: 10, bottom: -6, borderRadius: 30, overflow: 'hidden', backgroundColor: '#11142D', opacity: 0.75 } },
+                react_1.default.createElement(photo_1.Pic, { id: (0, cover_1.coverOf)(next.plan) })) : null,
+            react_1.default.createElement(react_native_1.Animated.View, { style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 4, opacity: up.interpolate({ inputRange: [0, 0.5], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateX: x }, { rotate: on([-320, 320], ['-13deg', '13deg']) }, { scale: up.interpolate({ inputRange: [0, 1], outputRange: [0.93, 1] }) }] } },
+                react_1.default.createElement(react_native_1.View, { accessible: true, accessibilityRole: "button", accessibilityLabel: `${(0, i18n_1.tr)(now.label)}. ${(0, i18n_1.tr)(p.title)}. ${p.stops.map((s) => (0, catalog_1.placeById)(s.placeId).name).join(', ')}`, onStartShouldSetResponder: () => true, onMoveShouldSetResponder: () => true, onResponderGrant: (e) => { at.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, dx: 0, gone: at.current.gone }; }, onResponderMove: (e) => { if (at.current.gone)
+                        return; at.current.dx = e.nativeEvent.pageX - at.current.x; x.setValue(at.current.dx); }, onResponderRelease: end, onResponderTerminate: () => { at.current.dx = 7; end(); }, style: { flex: 1, borderRadius: 30, overflow: 'hidden', backgroundColor: '#0B0D1C', justifyContent: 'flex-end', boxShadow: '0px 14px 34px rgba(17,20,45,0.28)' } },
+                    react_1.default.createElement(motion_1.Slides, { ids: [(0, cover_1.coverOf)(p), ...p.stops.map((s) => s.placeId).filter((q) => q !== (0, cover_1.coverOf)(p))], ms: 2600 }),
+                    react_1.default.createElement(photo_1.Shade, { from: 0.05, to: 0.96 }),
+                    react_1.default.createElement(react_native_1.View, { style: { padding: 20, gap: 8 } },
+                        react_1.default.createElement(deco_1.Drop, { i: 2, spin: -16, from: -24 },
+                            react_1.default.createElement(deco_1.Stamp, { text: (0, i18n_1.tr)(now.label), rot: -4 })),
+                        react_1.default.createElement(deco_1.Title, { size: 33, color: "#FFFFFF" }, p.title),
+                        react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: "#FFFFFF" }, `${(0, format_1.capital)((0, format_1.longDate)(p.request.date))}, ${(0, i18n_1.tr)(catalog_1.ZONES[p.request.zone].name)}`),
+                        react_1.default.createElement(react_native_1.View, { style: { gap: 3 } }, p.stops.map((s) => react_1.default.createElement(react_native_1.View, { key: s.placeId, style: { flexDirection: 'row', gap: 8 } },
+                            react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: "#FECC06", style: { width: 74, fontFamily: tokens_1.FONT.strong } }, (0, format_1.clock)(s.start)),
+                            react_1.default.createElement(kit_1.T, { kind: "small", raw: true, color: "#FFFFFF", lines: 1, style: { flex: 1, fontFamily: tokens_1.FONT.label } }, (0, catalog_1.placeById)(s.placeId).name)))),
+                        react_1.default.createElement(react_native_1.View, { style: { gap: 4, paddingTop: 6 } }, now.why.map((w) => react_1.default.createElement(react_native_1.View, { key: w, style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
+                            react_1.default.createElement(kit_1.Icon, { name: "check", size: 17, color: "#FECC06" }),
+                            react_1.default.createElement(kit_1.T, { kind: "small", color: "#FFFFFF", style: { flex: 1 } }, w))))),
+                    mark('Me late', true),
+                    mark('Paso', false)))),
+        react_1.default.createElement(react_native_1.View, { style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, paddingTop: 6 } },
+            react_1.default.createElement(kit_1.Tap, { onPress: () => leave(false), label: "Paso, ver otra opci\u00F3n", style: { width: 62, height: 62, borderRadius: 31, backgroundColor: t.card, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 6px 16px rgba(17,20,45,0.14)' } },
+                react_1.default.createElement(kit_1.Icon, { name: "close", color: t.ink, size: 28 })),
+            react_1.default.createElement(kit_1.Btn, { title: "Ver plan", tone: "quiet", style: { borderRadius: tokens_1.RADIUS.pill }, onPress: onOpen }),
+            react_1.default.createElement(kit_1.Tap, { onPress: () => leave(true), label: "Me late este plan", style: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#FD1B70', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 6px 16px rgba(253,27,112,0.35)' } },
+                react_1.default.createElement(kit_1.Icon, { name: "heart", color: "#FFFFFF", fill: "#FFFFFF", size: 28 })))));
+}
+
+},
+"apps/mobile/src/core/tailor.js":(module,exports,require)=>{"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.reasons = reasons;
+exports.tailor = tailor;
+const catalog_1 = require("apps/mobile/src/core/catalog.js");
+const engine_1 = require("apps/mobile/src/core/engine.js");
+const feed_1 = require("apps/mobile/src/core/feed.js");
+const format_1 = require("apps/mobile/src/core/format.js");
+const i18n_1 = require("apps/mobile/src/core/i18n.js");
+const NAME = { ideal: 'El que mejor te queda', economico: 'El que menos gasta', diferente: 'El diferente', sorpresa: 'Tu sorpresa' };
+const FLAVOR = [['Para comer rico', 'gastronomico'], ['Con más calma', 'relajado'], ['El de las fotos', 'fotografico'], ['Con cultura', 'cultural'], ['Para reírse', 'divertido'], ['De noche', 'nocturno']];
+const ids = (p) => p.stops.map((s) => s.placeId);
+/** Razones comprobables, calculadas del plan. Nada de porcentajes inventados. */
+function reasons(p) {
+    const r = p.request, cap = (0, engine_1.groupBudget)(r), ps = p.stops.map((s) => (0, catalog_1.placeById)(s.placeId)), got = r.interests.filter((c) => ps.some((x) => (0, engine_1.hasCat)(x, c))), out = [];
+    if (got.length)
+        out.push(`Incluye ${got.map((c) => (0, i18n_1.tr)(catalog_1.CATEGORIES[c]).toLowerCase()).join(', ')}`);
+    if (!p.total)
+        out.push('No gastas nada');
+    else if (cap !== Infinity && cap > 0)
+        out.push(`Usa ${(0, format_1.money)(p.total)} de tus ${(0, format_1.money)(cap)}`);
+    out.push(p.stops.every((s) => s.legMode === 'pie') ? `Todo a pie: ${(0, format_1.span)(p.travelMins)} de caminata` : `${(0, format_1.span)(p.travelMins)} de traslado en total`);
+    if (r.accessible)
+        out.push('Accesible en todas las paradas');
+    if (r.rain)
+        out.push('Todo bajo techo');
+    if (r.company === 'mascotas')
+        out.push('Todo admite mascotas');
+    if (r.company === 'ninos' || r.company === 'familia')
+        out.push('Todo admite niñas y niños');
+    return out.slice(0, 3);
+}
+function tailor(r, max = 6, base = (0, engine_1.makePlans)(r).plans) {
+    const out = [], used = new Map();
+    const add = (p, label) => {
+        if (!p || out.length >= max)
+            return;
+        const mine = ids(p), twin = out.some((o) => { const a = ids(o.plan), same = mine.filter((x) => a.includes(x)).length; return same > Math.max(a.length, mine.length) / 2; });
+        if (twin && out.length)
+            return;
+        mine.forEach((x) => used.set(x, (used.get(x) ?? 0) + 1));
+        // Las condiciones son las de la persona: el sabor solo sirvió para buscar.
+        const plan = { ...p, request: { ...p.request, style: r.style }, title: (0, feed_1.titleOf)(p.stops.map((s) => (0, catalog_1.placeById)(s.placeId).cat)) };
+        out.push({ plan, label, why: reasons(plan) });
+    };
+    base.forEach((p) => add(p, NAME[p.variant]));
+    const from = base[0]?.request ?? r;
+    for (const [label, style] of FLAVOR) {
+        if (out.length >= max)
+            break;
+        if (style === r.style)
+            continue;
+        add((0, engine_1.search)({ ...from, style }, 'diferente', new Set(used.keys())), label);
+    }
+    return out;
 }
 
 },
@@ -26722,6 +27855,7 @@ function Menu() {
         group('Armar un plan', react_1.default.createElement(react_1.default.Fragment, null,
             row('chat', 'Cuéntanos qué quieres', 'Escríbelo con tus palabras', '/cuentame'),
             row('edit', 'Elegir día, zona y presupuesto', 'Te damos varias opciones', '/crear', true),
+            row('heart', 'A tu medida', 'Desliza entre varias opciones', '/elegir'),
             row('plus', 'Armar parada por parada', 'Tú decides cada lugar', '/armar/nuevo'),
             row('wheel', 'Sorpréndeme', 'Un sobre con un plan dentro', '/sorpresa'))),
         group('Lo tuyo', react_1.default.createElement(react_1.default.Fragment, null,

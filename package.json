@@ -1,1 +1,1 @@
-{ "name": "que-plan-web", "private": true, "version": "0.8.1", "engines": { "node": ">=22" }, "dependencies": { "@vercel/blob": "^2.9.0" } }
+{ "name": "que-plan-web", "private": true, "version": "0.9.0", "engines": { "node": ">=22" }, "dependencies": { "@vercel/blob": "^2.9.0" } }
